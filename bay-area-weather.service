@@ -1,0 +1,18 @@
+[Unit]
+Description=Bay Area Weather wallpaper and lighting
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=%h/.local/share/bay-area-weather
+Environment=PATH=/usr/bin:/bin
+Environment=PYTHONNOUSERSITE=1
+ExecStart=%h/.local/share/bay-area-weather/run-bay-area-weather.sh
+Restart=on-failure
+RestartSec=15s
+TimeoutStopSec=5s
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

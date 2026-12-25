@@ -1,0 +1,207 @@
+"""Navigation and persistent wallpaper choices; only receives focused input."""
+import logging
+from dataclasses import replace
+from california import SETTINGS
+from weather_atlas import PAGES, COAST
+
+# Preserve the familiar wrap from Walks back to Beach weather.
+ACTIVITY_ORDER=(0,1,2,3,6,4,5)
+
+LOG=logging.getLogger('bay-weather')
+
+
+class Controls:
+    def __init__(self,state,count,now):
+        self.state=state
+        self.options=state.options
+        self.count=count
+        self.page=None
+        self.selected=self.mode=self.cursor=0
+        self.last_touch=now
+        self.pressed=None
+        self.tick=self.override=None
+        self.direction=1
+        self.activity=0
+        self.section=self.offset=0
+        self.draft=None
+        self.row=0
+        self.save_error=False
+        self.ready=self.lifted=False
+        self.shift=(0,0)
+        self.put_down=None
+        self.manual_view=False
+
+    def schedule(self,wall):
+        tick,base=self.options.scheduled(wall,self.count)
+        if tick!=self.tick:
+            self.tick,self.override=tick,None
+        return base if self.override is None else self.override
+
+    def save(self):
+        try:
+            self.options.save()
+        except OSError as exc:
+            LOG.warning('Cannot persist wallpaper settings: %s',exc)
+
+    def reset(self,now):
+        self.page=self.pressed=None
+        self.last_touch=now
+
+    def motion(self,active,shift,now):
+        self.ready=True
+        if active!=self.lifted:
+            self.manual_view=False
+        if self.lifted and not active:
+            self.put_down=now
+        self.lifted=active
+        self.shift=tuple(round(v) for v in shift) if active and self.options.tilt else (0,0)
+
+    def stop_motion(self,now):
+        self.ready=self.lifted=False
+        self.shift=(0,0)
+        self.put_down=None
+        self.last_touch=now
+
+    def fade(self,now):
+        auto=self.ready and self.options.glance
+        if self.page or self.state.demo is not None or self.mode!=0 or self.lifted:
+            return 0
+        if not self.options.immersive and not auto:
+            return 0
+        start=self.last_touch+30
+        if auto and self.put_down is not None and self.put_down>self.last_touch:
+            start=self.put_down+3
+        return min(30,max(0,int((now-start)*30)))
+
+    def handle(self,code,wall,now,steps=8):
+        state=self.state
+        showing=self.schedule(wall)
+        if code==1:
+            self.pressed=now
+            return
+        if code==3:
+            return
+        held=code==2 and self.pressed is not None and now-self.pressed>=.65
+        self.pressed=None
+        was_hidden=self.fade(now)>0
+        self.last_touch=now
+        if was_hidden and self.options.immersive and code in (4,9,10):
+            return
+        if state.demo is not None:
+            if code in (4,9,10):
+                state.preview_step(steps,now)
+            elif code in (2,7,8):
+                state.preview_step((state.demo+(-1 if code==8 else 1))%steps,now)
+            return
+        if code==9:
+            if self.page=='edit_trip':
+                self.page='trip'
+                self.draft=None
+            else:
+                self.page=None if self.page else 'forecast'
+        elif self.page=='atlas':
+            if code in (2,4):
+                self.page='detail'
+                self.offset=0
+            elif code in (5,6,7,8):
+                self.section=(self.section+{5:-2,6:2,7:1,8:-1}[code])%len(PAGES)
+        elif self.page=='detail':
+            if code in (2,4):
+                self.page='atlas'
+            elif code in (7,8):
+                self.section=(self.section+(1 if code==7 else -1))%len(PAGES)
+                self.offset=0
+            elif code in (5,6) and PAGES[self.section] in ('marine','terrain'):
+                sites=len(COAST) if PAGES[self.section]=='marine' else 20
+                self.offset=(self.offset+(1 if code==6 else -1))%sites
+        elif self.page=='golden':
+            if code in (7,8):
+                i=ACTIVITY_ORDER.index(self.activity)+(1 if code==7 else -1)
+                self.activity=ACTIVITY_ORDER[i%len(ACTIVITY_ORDER)]
+            elif code in (2,6):
+                self.page='trip'
+            elif code==5:
+                self.page='forecast'
+        elif self.page=='trip':
+            if code==5:
+                self.page='golden'
+            elif code==2:
+                self.page='edit_trip'
+                self.row=0
+                self.save_error=False
+                plan=state.plan
+                self.draft=replace(plan,once='',rule=plan.rule if plan.next_trip(wall) else 1)
+        elif self.page=='edit_trip':
+            if code in (5,6):
+                self.row=(self.row+(1 if code==6 else -1))%6
+            elif code in (7,8):
+                self.draft=self.draft.edit(self.row,1 if code==7 else -1)
+            elif code==2:
+                plan=self.draft.committed(wall)
+                try:
+                    plan.save()
+                except OSError as exc:
+                    LOG.warning('Cannot persist departure: %s',exc)
+                    self.save_error=True
+                    return
+                state.plan=plan
+                state.trip_refresh.set()
+                state.revision+=1
+                self.draft=None
+                self.page='trip'
+        elif self.page=='gallery':
+            if code in (7,8):
+                self.cursor=(self.cursor+(1 if code==7 else -1))%self.count
+            elif code==5:
+                self.options.star(self.cursor)
+                self.save()
+            elif code==2:
+                self.override=self.cursor
+                self.page=None
+        elif self.page in ('forecast','week','alerts'):
+            if code==4 or held:
+                self.page='atlas'
+                self.offset=0
+            elif code==2:
+                self.page,self.selected='settings',0
+            elif code==6:
+                self.page='golden'
+            elif code==5 and self.count==20:
+                self.page,self.cursor='gallery',showing
+            elif code in (7,8):
+                data=state.outlook(wall)
+                pages=['forecast','week']
+                if getattr(data,'alerts',()):
+                    pages.append('alerts')
+                cur=pages.index(self.page) if self.page in pages else 0
+                self.page=pages[(cur+(1 if code==7 else -1))%len(pages)]
+        elif self.page=='settings':
+            if code in (5,6):
+                self.selected=(self.selected+(1 if code==6 else -1))%len(SETTINGS)
+            elif code in (2,7,8):
+                self.options.toggle(self.selected,-1 if code==8 else 1)
+                self.save()
+                key=SETTINGS[self.selected][0]
+                if key in ('interval','favorites_only','shuffle'):
+                    self.override=None
+                if key=='weather_mode':
+                    state.locator.reset()
+                    state.select_station(showing)
+                if key in ('weather_mode','mountain'):
+                    state.refresh.set()
+                    state.extras_refresh.set()
+                    state.trip_refresh.set()
+        elif held and self.count==20:
+            self.page,self.cursor='gallery',showing
+        elif code==4:
+            state.preview_step(0,now)
+        elif code in (5,6):
+            if self.lifted and not self.manual_view:
+                self.mode=0
+                self.manual_view=True
+            self.mode=(self.mode+(1 if code==5 else -1))%3
+        elif code==10:
+            self.override=None
+        elif code in (2,7,8):
+            self.direction=-1 if code==8 else 1
+            self.override=(showing+self.direction)%self.count

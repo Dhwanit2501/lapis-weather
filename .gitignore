@@ -1,0 +1,29 @@
+# Local Lapis workspace and artifacts
+.lapis/
+.uploads/
+.outputs/
+.config/
+.cache/
+.local/
+.env*
+*.log
+*.tmp
+*.pickle
+*.feeds
+settings.json
+home-network.json
+departure.json
+room.json
+
+# Python and editor files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+.idea/
+.vscode/
+
+# Early illustration prototype, not part of the app
+golden_gate_study.py
