@@ -86,10 +86,13 @@ def weather_module(layer, reading, demo=None):
     glyph = ImageOps.invert(icon(kind))
     layer.paste(glyph, (start - 33, 12))
     if demo is not None:
-        caption = 'Clear night' if kind == 'moon' else condition
+        tour=len(reading)>6 and reading[6]
+        caption = 'Clear night' if kind == 'moon' and not tour else condition
         label(d, (384, 47), caption, 14, 650, 'rt')
         seconds = reading[4] if len(reading)>4 else 10
-        label(d, (384, 65), f'DEMO  {demo+1}/8   ·   {seconds}s', 12, 670, 'rt')
+        step = reading[5] if len(reading)>5 else f'{demo+1}/8'
+        name='SOUND' if tour else 'DEMO'
+        label(d, (384, 65), f'{name}  {step}   ·   {seconds}s', 12, 670, 'rt')
         return
     caption = f'{station}  ·  {condition}'
     label(d, (384, 47), caption, 11 if len(caption)>18 else 13, 650, 'rt')
@@ -156,8 +159,9 @@ def text_layers(when, reading, name, index, count, mode, demo):
             place_module(overlay, name, index, count, show_counter=mode=='full')
         else:
             d=ImageDraw.Draw(overlay)
-            label(d,(15,185),'‹   Swipe for effects   ›',15,650)
-            label(d,(384,185),'Click to exit',15,690,'rt')
+            tour=len(reading)>6 and reading[6]
+            label(d,(15,185),'‹   Swipe for sounds   ›' if tour else '‹   Swipe for effects   ›',15,650)
+            label(d,(384,185),'Tap to exit',15,690,'rt')
     weather_module(overlay, reading, demo)
     mask = overlay.point([0] * 110 + [255] * 146)
     # A one-pixel keyline prevents isolated dither dots breaking the letterforms.

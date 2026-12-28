@@ -110,6 +110,100 @@ class PostcardTests(unittest.TestCase):
         self.assertIsNone(app.current_weather(weather, now + timedelta(hours=2)))
 
 
+class RainSyncTests(unittest.TestCase):
+    def test_three_rain_samples_use_presented_profile_and_restore_live(self):
+        now = datetime.now(app.SF)
+        live = app.Weather(64, 0, True, now, {})
+        state = app.State(weather=live, rain_preview=True)
+        sync = app.RainSync()
+        frames = set()
+        for i, sample in enumerate(app.RAIN_SAMPLES):
+            state.preview_step(i, i*20.)
+            self.assertEqual((state.step_seconds, state.step_count), (20, 3))
+            self.assertEqual(state.effect(i*20.+.5), ('rain', .5))
+            self.assertIs(state.sample, sample)
+            frame = app.render(now.date(), 0, live, minute=now.time(), demo=state.sample, phase=.5)
+            frames.add(frame.crop((0,85,400,176)).tobytes())
+            sync.submit(i,'rain',.5,sample)
+            sync.presented(i, i*20.+.5)
+            self.assertIs(sync.sample, sample)
+            for tick in range(240):
+                exposure = app.rain_field(tick/40, sample)
+                pixels = app.rain_lights(tick/40, sample=exposure)
+                for drop in exposure.drops:
+                    if .14 <= drop.age <= .16:
+                        gain = min(1., sample.gain * (.57,1.,1.18)[drop.size])
+                        # Another overlapping drop can brighten the same column.
+                        self.assertGreaterEqual(pixels[drop.x//50][2], 21 + round(150*gain) - 3)
+        self.assertEqual(len(frames), 3)
+        state.preview_step(3, 60.)
+        self.assertIsNone(state.sample)
+        self.assertIsNone(state.demo)
+        self.assertIs(state.weather, live)
+        self.assertEqual((state.step_seconds, state.step_count), (10, 8))
+        sync.submit(4,'sun',60.)
+        sync.presented(4,60.)
+        self.assertIsNone(sync.sample)
+
+    def test_flashes_follow_display_not_lookahead_or_dropped_frames(self):
+        from weather_effects import DROPS
+        state = SimpleNamespace(effect=lambda now: ('rain', now))
+        sync = app.RainSync()
+        sync.submit(1, 'sun', 0.)
+        sync.presented(1, 10.)
+        at, col, _ = DROPS[1]
+        sync.submit(2, 'rain', at - .02)
+        self.assertEqual(sync.effect(state, 10.01), ('rain', None))
+        sync.presented(2, 10.02)
+        sync.submit(3, 'rain', at + .01)
+        sync.dropped(3)
+        sync.presented(3, 10.03)
+        self.assertEqual(sync.effect(state, 10.04), ('rain', at - .02))
+        self.assertFalse(sync.ready.is_set())
+        sync.submit(4, 'rain', at + .06)
+        sync.submit(5, 'rain', at + .09)
+        sync.presented(4, 10.08)
+        self.assertTrue(sync.ready.is_set())
+        self.assertEqual(sync.effect(state, 10.09), ('rain', at + .06))
+        self.assertEqual(app.led_pixels('rain', at + .06)[col], [0, 31, 74])
+        self.assertEqual(sync.effect(state, 10.31), ('rain', None))
+        sync.presented(5, 10.32)
+        self.assertEqual(sync.effect(state, 10.33), ('rain', at + .09))
+
+    def test_rain_glows_at_impact_without_white_flashes_or_ripples(self):
+        from weather_effects import PERIOD, rain_lights
+        from rainfall import RAIN_SAMPLES
+        with patch('weather_effects.DROPS', ((1., 3, 24),)):
+            frames = [rain_lights(1 + i/40) for i in range(-1, 26)]
+            blue = [p[3][2] for p in frames]
+            self.assertEqual(blue[:2], [21, 21])
+            self.assertEqual(blue[7], 171)
+            self.assertEqual(blue[:8], sorted(blue[:8]))
+            self.assertEqual(blue[7:], sorted(blue[7:], reverse=True))
+            self.assertEqual(blue[-1], 21)
+            self.assertTrue(all(p[2][2] <= 47 and p[1][2] == 21 for p in frames))
+        for sample in (None, *RAIN_SAMPLES):
+            last = rain_lights(-.025, sample=sample)
+            for tick in range(round(PERIOD*40)+1):
+                frame = rain_lights(tick/40, sample=sample)
+                self.assertTrue(all(r == 0 and 0 < g < b <= 171 for r,g,b in frame))
+                self.assertLessEqual(max(abs(a[2]-b[2]) for a,b in zip(frame,last)),38)
+                last = frame
+
+    def test_storm_latest_frame_wins_and_panels_release_sync(self):
+        sync = app.RainSync()
+        state = SimpleNamespace(effect=lambda now: ('rain', now))
+        for seq in range(1, 101):
+            sync.submit(seq, 'storm', seq / 25)
+        self.assertLessEqual(len(sync.sent), 8)
+        sync.presented(99, 7.)
+        sync.presented(100, 7.02)
+        self.assertEqual(sync.effect(state, 7.03), ('storm', 4.))
+        sync.submit(101, None, 0.)
+        sync.presented(101, 7.04)
+        self.assertEqual(sync.effect(state, 7.05), ('rain', 7.05))
+
+
 class DisplayTests(unittest.IsolatedAsyncioTestCase):
     async def test_frame_and_led_follow_visibility(self):
         loop = asyncio.get_running_loop()

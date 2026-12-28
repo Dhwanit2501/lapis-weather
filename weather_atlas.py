@@ -35,6 +35,8 @@ def target(index, page, offset=0):
 def stations(options,index):
     """Return the station of the displayed reading and of the illustrated sky."""
     site=landscape_station(index)
+    if options.collection=='World' and options.weather_mode!='Redwood City':
+        return 0,0
     if options.weather_mode=='Redwood City':
         return REDWOOD,REDWOOD
     if options.weather_mode=='Hybrid':
@@ -50,6 +52,8 @@ class Layers:
     marine: object = None
     terrain: object = None
     haze: float = 0.
+    story: object = None
+    travel: object = None
 
 
 class Atlas:
@@ -69,7 +73,8 @@ class Atlas:
     def select(self,visible,ui,index):
         o=ui.options
         page=PAGES[ui.section] if ui.page=='detail' else ui.page
-        focus=(index,page,ui.offset,o.weather_mode,o.observed,o.memory,o.effects,
+        away=bool(getattr(ui,'view',None))
+        focus=(index,page,ui.offset,'Home' if away else o.weather_mode,o.observed,o.memory,o.effects and not away,
                ui.state.demo is not None) if visible else None
         if focus!=self.focus:
             self.focus=focus

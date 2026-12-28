@@ -54,7 +54,8 @@ class AtlasTests(unittest.TestCase):
         self.key(9,9,6,7,7,7,7)
         self.assertEqual((self.u.page,self.u.activity),('golden',6));self.check()
         self.key(6);self.assertEqual(self.u.page,'trip')
-        self.key(9,4);self.assertEqual(self.s.demo,0)
+        self.key(9,4);self.assertEqual(self.u.page,'preview');self.check()
+        self.key(2);self.assertEqual(self.s.demo,0)
 
     def test_weather_modes_and_legacy_settings(self):
         with TemporaryDirectory() as folder:

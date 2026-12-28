@@ -1,7 +1,10 @@
 """Navigation and persistent wallpaper choices; only receives focused input."""
 import logging
+import travel
 from dataclasses import replace
-from california import SETTINGS
+from california import SETTINGS, station_zone
+from soundscape import blocked
+from weather_preview import CHOICES
 from weather_atlas import PAGES, COAST
 
 # Preserve the familiar wrap from Walks back to Beach weather.
@@ -30,12 +33,60 @@ class Controls:
         self.shift=(0,0)
         self.put_down=None
         self.manual_view=False
+        self.gallery_mode='California'
+        self.deck=()
+        self.view=None
+        self.tap_due=None
+        self.toast=None
+        self.toast_end=0.
+
+    def notice(self,message,now):
+        self.toast,self.toast_end=message,now+1.5
+
+    def input(self,code,wall,now,steps=8):
+        # Open the forecast immediately. Only a second, uninterrupted tap
+        # from the wallpaper may close it and toggle the wallpaper's gain.
+        double=(code==9 and self.tap_due is not None and now<=self.tap_due and
+                self.page=='forecast' and self.state.demo is None)
+        self.tap_due=None
+        first=(code==9 and not self.page and self.state.demo is None and self.count==20)
+        self.handle(code,wall,now,steps)
+        if first and self.page=='forecast':
+            self.tap_due=now+.34
+        elif double:
+            self.options.sound=not self.options.sound
+            self.save()
+            self.state.revision+=1
+            hour=wall.astimezone(station_zone(self.state.station)).hour
+            reason=blocked(self.options,hour,self.state.low_power)
+            levels=f'Wallpaper {self.options.wallpaper_volume}% · Weather {self.options.weather_volume}%'
+            message=(reason or levels) if self.options.sound else 'Sound off'
+            self.notice(message,now)
 
     def schedule(self,wall):
-        tick,base=self.options.scheduled(wall,self.count)
-        if tick!=self.tick:
+        deck=travel.deck(self.state) if self.count==20 else ()
+        if deck:
+            # Keep California favorites and their ordering independent.
+            tick,base=self.options.scheduled(wall,len(deck),favorites=False)
+        else:
+            tick,base=self.options.scheduled(wall,self.count)
+        if tick!=self.tick or deck!=self.deck:
             self.tick,self.override=tick,None
-        return base if self.override is None else self.override
+            self.deck=deck
+        pos=base if self.override is None else self.override
+        self.view=deck[pos] if deck else None
+        return pos
+
+    def open_gallery(self,showing):
+        self.gallery_mode=self.options.collection if self.deck else 'California'
+        self.page,self.cursor='gallery',showing
+
+    def gallery_deck(self):
+        deck=travel.deck(self.state,self.gallery_mode)
+        if not deck:
+            self.gallery_mode='California'
+        self.cursor%=len(deck) or self.count
+        return deck
 
     def save(self):
         try:
@@ -44,6 +95,7 @@ class Controls:
             LOG.warning('Cannot persist wallpaper settings: %s',exc)
 
     def reset(self,now):
+        self.tap_due=self.toast=None
         self.page=self.pressed=None
         self.last_touch=now
 
@@ -88,6 +140,7 @@ class Controls:
         if was_hidden and self.options.immersive and code in (4,9,10):
             return
         if state.demo is not None:
+            steps=state.step_count
             if code in (4,9,10):
                 state.preview_step(steps,now)
             elif code in (2,7,8):
@@ -99,6 +152,13 @@ class Controls:
                 self.draft=None
             else:
                 self.page=None if self.page else 'forecast'
+        elif self.page=='preview':
+            if code in (2,4):
+                self.page=None
+                state.single_preview=True
+                state.preview_step(self.cursor,now)
+            elif code in (5,6,7,8):
+                self.cursor=(self.cursor+{5:-2,6:2,7:1,8:-1}[code])%len(CHOICES)
         elif self.page=='atlas':
             if code in (2,4):
                 self.page='detail'
@@ -150,12 +210,22 @@ class Controls:
                 self.draft=None
                 self.page='trip'
         elif self.page=='gallery':
-            if code in (7,8):
-                self.cursor=(self.cursor+(1 if code==7 else -1))%self.count
-            elif code==5:
+            deck=self.gallery_deck()
+            if code==6:
+                modes=travel.available(state)
+                self.gallery_mode=modes[(modes.index(self.gallery_mode)+1)%len(modes)]
+                self.cursor=0
+            elif code in (7,8):
+                self.cursor=(self.cursor+(1 if code==7 else -1))%(len(deck) or self.count)
+            elif code==5 and not deck:
                 self.options.star(self.cursor)
                 self.save()
             elif code==2:
+                if self.gallery_mode!=self.options.collection and (deck or self.deck):
+                    self.options.collection=self.gallery_mode
+                    self.save()
+                    self.schedule(wall)
+                    state.revision+=1
                 self.override=self.cursor
                 self.page=None
         elif self.page in ('forecast','week','alerts'):
@@ -167,7 +237,7 @@ class Controls:
             elif code==6:
                 self.page='golden'
             elif code==5 and self.count==20:
-                self.page,self.cursor='gallery',showing
+                self.open_gallery(showing)
             elif code in (7,8):
                 data=state.outlook(wall)
                 pages=['forecast','week']
@@ -176,14 +246,29 @@ class Controls:
                 cur=pages.index(self.page) if self.page in pages else 0
                 self.page=pages[(cur+(1 if code==7 else -1))%len(pages)]
         elif self.page=='settings':
-            if code in (5,6):
+            if held and self.count==20:
+                self.selected=28 if self.selected<28 else 0
+            elif code==4 and self.selected>=28 and self.count==20:
+                reason=blocked(self.options,wall.astimezone(station_zone(state.station)).hour,state.low_power)
+                if reason:
+                    self.notice('Enable sound first' if reason=='Sound off' else reason,now)
+                else:
+                    self.page=None
+                    self.toast=None
+                    state.sound_preview=True
+                    state.preview_step(0,now)
+            elif code in (5,6):
                 self.selected=(self.selected+(1 if code==6 else -1))%len(SETTINGS)
             elif code in (2,7,8):
                 self.options.toggle(self.selected,-1 if code==8 else 1)
                 self.save()
                 key=SETTINGS[self.selected][0]
-                if key in ('interval','favorites_only','shuffle'):
+                if self.selected>=28:
+                    self.toast=None
+                    state.revision+=1
+                if key in ('interval','favorites_only','shuffle','collection'):
                     self.override=None
+                    state.revision+=1
                 if key=='weather_mode':
                     state.locator.reset()
                     state.select_station(showing)
@@ -192,9 +277,14 @@ class Controls:
                     state.extras_refresh.set()
                     state.trip_refresh.set()
         elif held and self.count==20:
-            self.page,self.cursor='gallery',showing
+            self.open_gallery(showing)
         elif code==4:
-            state.preview_step(0,now)
+            if self.count==20:
+                self.page='preview'
+                self.cursor=0
+                self.toast=None
+            else:
+                state.preview_step(0,now)
         elif code in (5,6):
             if self.lifted and not self.manual_view:
                 self.mode=0
@@ -204,4 +294,4 @@ class Controls:
             self.override=None
         elif code in (2,7,8):
             self.direction=-1 if code==8 else 1
-            self.override=(showing+self.direction)%self.count
+            self.override=(showing+self.direction)%(len(self.deck) or self.count)

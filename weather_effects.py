@@ -2,6 +2,7 @@
 from functools import lru_cache
 import math
 from random import Random
+from rainfall import Drop, RainSample, field as rain_field
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -30,20 +31,52 @@ DROPS = make_drops()
 PERIOD = .31 * len(DROPS)
 
 
-def rain_lights(t, storm=False):
-    pixels = [[6, 3, 23] if storm else [0, 5, 21] for _ in range(8)]
-    for at, pos, _ in DROPS:
-        age = (t - at) % PERIOD
-        if age > .58:
+# Base and pulse colors. Only a real storm bolt gets the amber overlay.
+_RAIN_COLORS = {
+    'dawn': ((2, 9, 27), (6, 80, 132)),
+    'morning': ((0, 7, 24), (3, 82, 143)),
+    'afternoon': ((0, 5, 21), (0, 75, 150)),
+    'sunset': ((12, 6, 24), (9, 62, 135)),
+    'twilight': ((7, 4, 27), (5, 55, 126)),
+    'night': ((5, 3, 25), (3, 43, 111)),
+}
+
+
+def _pulse(age, tail):
+    if not 0 < age < .15 + tail:
+        return 0.
+    u = age / .15 if age < .15 else (.15 + tail - age) / tail
+    return u*u*(3 - 2*u)
+
+
+def rain_lights(t, storm=False, sample=None, period=None):
+    base, color = _RAIN_COLORS.get(period, _RAIN_COLORS['afternoon'])
+    if storm:
+        base, color = (6, 3, 23), (0, 75, 150)
+    if isinstance(sample, RainSample):
+        sample = rain_field(t, sample)
+    if sample is not None:
+        drops, gain = sample.drops, sample.gain
+    else:
+        # Legacy photo mode still has its own fixed screen trajectories.
+        drops = (Drop((t-at)%PERIOD, pos*50+offset, 1, False) for at,pos,offset in DROPS)
+        gain = 1.
+    glow = [0.] * 8
+    for age, x, size, splash in drops:
+        if not 0 <= age < .83:
             continue
-        strength = min(1, (age + .06)/.11) * math.exp(-max(0, age-.10)*7)
-        for i in range(max(0, pos-1), min(8, pos+2)):
-            if pos == i:
-                rgb = (84, 174, 240) if age < .15 else (0, 100, 225)
-            else:
-                rgb = (0, 30, 86) if age > .09 else (0, 8, 22)
-            for channel, value in enumerate(rgb):
-                pixels[i][channel] = max(pixels[i][channel], round(value*strength*(.48 if storm else 1)))
+        pos = x//50
+        peak = min(1., gain * (.57, 1., 1.18)[size]) * (.48 if storm else 1.)
+        strength = peak * _pulse(age, (.27, .45, .67)[size])
+        glow[pos] = max(glow[pos], strength)
+        if splash:
+            # A tiny, delayed spray. Never travel more than one LED or add
+            # overlapping peaks together: rain must not look like lightning.
+            mist = .13 * peak * _pulse(age-.075, .22)
+            for i in (pos-1, pos+1):
+                if 0 <= i < 8:
+                    glow[i] = max(glow[i], mist)
+    pixels = [[b + round(c*w) for b,c in zip(base,color)] for w in glow]
     if storm and (strike := strike_at(t)):
         age, x = strike
         # Blend out the blue rain under the bolt so the golden flash stays warm.

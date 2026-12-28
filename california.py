@@ -80,7 +80,19 @@ SETTINGS = (
     ('trip_lights','Departure LEDs'), ('lead','Departure notice'),
     ('weather_mode','Weather source'), ('observed','Ocean & low clouds'),
     ('memory','Landscape memory'), ('sunset_light','Sunset glow'),
+    ('collection','Wallpaper collection'), ('shadows','Moving shadows'),
+    ('deep_fog','Layered fog'), ('weather_story','Weather transitions'),
+    ('sound','Sound effects'), ('wallpaper_volume','Wallpaper sounds'),
+    ('weather_volume','Weather sounds'), ('quiet','Quiet hours'),
+    ('sound_mode','Sound mode'),
+    ('rain_audio','Rain & wind'), ('thunder','Thunder'),
+    ('nature_audio','Nature & wildlife'), ('city_audio','City & transport'),
 )
+SOUND_PRESETS = {'Nature':(True,True,True,False),'Immersive':(True,True,True,True),
+                 'Weather only':(True,True,False,False),'Rain only':(True,False,False,False)}
+SOUND_MODES = tuple(SOUND_PRESETS)
+VOLUMES = ('wallpaper_volume','weather_volume')
+COLLECTIONS = ('California','Local','World')
 INTERVALS = (1440,60,15,5)
 
 
@@ -118,6 +130,19 @@ class Options:
     observed: bool = True
     memory: bool = True
     sunset_light: bool = True
+    collection: str = 'California'
+    shadows: bool = True
+    deep_fog: bool = True
+    weather_story: bool = True
+    sound: bool = False
+    wallpaper_volume: int = 20
+    weather_volume: int = 20
+    sound_mode: str = 'Nature'
+    quiet: bool = True
+    rain_audio: bool = True
+    thunder: bool = True
+    nature_audio: bool = True
+    city_audio: bool = False
 
     @property
     def hourly(self):
@@ -131,6 +156,13 @@ class Options:
         old = getattr(self,key)
         if key=='interval':
             self.interval=INTERVALS[(INTERVALS.index(old)+direction)%len(INTERVALS)]
+        elif key in VOLUMES:
+            setattr(self,key,min(100,max(0,old+direction*5)))
+        elif key=='sound_mode':
+            self.sound_mode=SOUND_MODES[(SOUND_MODES.index(old)+direction)%len(SOUND_MODES)]
+            self.rain_audio,self.thunder,self.nature_audio,self.city_audio=SOUND_PRESETS[self.sound_mode]
+        elif key=='collection':
+            self.collection=COLLECTIONS[(COLLECTIONS.index(old)+direction)%len(COLLECTIONS)]
         elif key=='weather_mode':
             choices=WEATHER_MODES
             self.weather_mode=choices[(choices.index(old)+direction)%len(choices)]
@@ -148,16 +180,19 @@ class Options:
         if not self.favorites:
             self.favorites_only=False
 
-    def scheduled(self, when, count):
+    def scheduled(self, when, count, *, favorites=True):
         tick=slot(when,False) if self.interval==1440 else int(when.timestamp()//(self.interval*60))
         if self.interval==60:
             tick=slot(when,True)
-        ids=tuple(i for i in self.favorites if i<count) if self.favorites_only else ()
+        ids=tuple(i for i in self.favorites if i<count) if favorites and self.favorites_only else ()
         ids=ids or tuple(range(count))
         cycle,n=divmod(tick,len(ids))
         if self.shuffle:
             ids=_deck(ids,cycle)
         return tick,ids[n]
+
+    def quiet_at(self,hour):
+        return self.quiet and (hour-self.bed)%24 < (self.wake-self.bed)%24
 
     def bedtime(self,hour):
         return self.dim and (hour-self.bed)%24 < (self.wake-self.bed)%24
@@ -171,10 +206,22 @@ class Options:
         if not isinstance(obj, dict):
             return cls()
         result=cls(interval=60 if obj.get('hourly') is True else 1440)
+        # Migrate the old shared control without changing the user's level.
+        legacy=obj.get('volume')
+        if type(legacy) is int and legacy in range(5,101,5):
+            result.wallpaper_volume=result.weather_volume=legacy
+        if obj.get('sound_mode') in SOUND_MODES:
+            result.rain_audio,result.thunder,result.nature_audio,result.city_audio=SOUND_PRESETS[obj['sound_mode']]
         for key,default in vars(result).items():
             val=obj.get(key)
             if type(default) is bool and type(val) is bool:
                 setattr(result,key,val)
+            elif key in VOLUMES and type(val) is int and val in range(0,101,5):
+                setattr(result,key,val)
+            elif key=='sound_mode' and val in SOUND_MODES:
+                result.sound_mode=val
+            elif key=='collection' and val in COLLECTIONS:
+                result.collection=val
             elif key=='weather_mode' and val in WEATHER_MODES:
                 result.weather_mode=val
             elif key=='interval' and type(val) is int and val in INTERVALS:
@@ -270,11 +317,11 @@ def parse_weather(data, now, station=0):
     if rain is not None:
         rain = max(0, rain * 3600 / (current.get('interval') or 900))
     # Taper street reflections using up to three hours of modeled past rainfall.
-    wet=min(1., (rain or 0)*1.5)
+    wet=0.
     for stamp,amount in zip(h.get('time',()),h.get('rain',())):
         age=(now.timestamp()-local(stamp).timestamp())/3600
         if amount and 0 <= age < 3:
-            wet=max(wet,min(1.,amount*2)*(1-age/3))
+            wet=min(1.,wet + .55*amount*(1-age/3))
     return Weather(round(current['temperature_2m']), int(current['weather_code']),
                    bool(current['is_day']), now, extremes, sun, hourly, wind, rain, station,
                    speed,current.get('visibility'),wet,

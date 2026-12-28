@@ -7,9 +7,12 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from bridge_art import SIZE, bridge, terrain, shore, field, western_span, strike
 from weather_effects import DROPS, PERIOD, monochrome, strike_at
+from rainfall import Drop
 from wallpaper import text_layers
 from wallpaper_motion import grain
 import ambient
+import storm_depth
+import weather_story
 from california import Options
 
 SEA = {0:154, 3:142, 4:142, 6:158, 10:127, 12:135, 13:145, 14:132, 16:132, 17:135, 19:157}
@@ -70,11 +73,12 @@ def high_strike(pos, height):
     return mask,rim,glow
 
 
-def atmosphere(index,kind,night,t,when,period,rise,setting,wind,demo,station=0,wildlife=True,pitch=0):
+def atmosphere(index,kind,night,t,when,period,rise,setting,wind,demo,station=0,wildlife=True,pitch=0,story=None):
     from sky_time import sky as timed_sky
     heavy=kind in ('rain','storm','cloud','snow')
-    sky=timed_sky(index,CELESTIAL[index],when,rise,setting,period,heavy or kind=='fog',t,demo=demo,station=station)
-    drift_t=t*wind
+    incoming=story and story.arriving<1 and kind in ('rain','storm')
+    sky=timed_sky(index,CELESTIAL[index],when,rise,setting,period,(heavy and not incoming) or kind=='fog',t,demo=demo,station=station)
+    drift_t=t*wind + (story.drift(t) if story else 0.)
     if wildlife and not night and kind in ('sun','partly') and index in SEA:
         # Sparse, shallow wing beats above the horizon.
         d=ImageDraw.Draw(sky)
@@ -90,6 +94,8 @@ def atmosphere(index,kind,night,t,when,period,rise,setting,wind,demo,station=0,w
             layers=layers.point(lambda v:min(245,v+24))
         elif night:
             layers=layers.point(lambda v:max(0,v-19))
+        if incoming:
+            layers=Image.blend(sky.crop((0,0,400,150)),layers,story.arriving)
         sky.paste(layers,(0,0))
     if kind in ('partly','fog'):
         mask=drift(2,drift_t,7)
@@ -97,6 +103,9 @@ def atmosphere(index,kind,night,t,when,period,rise,setting,wind,demo,station=0,w
         sky.paste(249 if not night else 81,(0,-4),mask)
     if kind=='fog':
         sky.paste(198 if not night else 125,(0,0),drift(3,drift_t,4))
+    if story and (story.cloud or story.rainbow):
+        bank=ImageChops.darker(drift(0,drift_t,3),drift(1,drift_t,8))
+        weather_story.clouds(sky,story,bank,period in ('afternoon','sunset'),night)
     flash=strike_at(t) if kind=='storm' else None
     if flash:
         age,position=flash
@@ -105,11 +114,7 @@ def atmosphere(index,kind,night,t,when,period,rise,setting,wind,demo,station=0,w
             bolt,rim,glow=high_strike(pos,65 if index in (7,8,10) else 85)
         else:
             bolt,rim,glow=strike(pos)
-        intensity=max(0,1-age/.52)
-        sky=ImageChops.add(sky,glow.point(lambda v:round(v*intensity*.85)))
-        if age<.40:
-            sky.paste(10,mask=rim)
-            sky.paste(255,mask=bolt)
+        storm_depth.sky(sky,flash,bolt,rim,glow)
     # Keep the light beam, shoreline and sea level attached to the terrain.
     # Only the more distant sky should lag behind on a vertical tilt.
     if pitch:
@@ -176,12 +181,12 @@ def sea(im,index,t,night,kind,flash,top=None,lunar=None):
         strength*=lunar.lit**.5
     if flash or reflect:
         if flash:
-            strength=1-age/.52
+            strength=storm_depth.pulse(age,position)
         for k in range(0,64):
             x=cx+round(sin(k*5.8+t*1.73)*(k*.25+5)+cos(k*1.65+t)*3)
             w=round((3+k*.42)*strength)
-            if k%4:
-                d.line((x-w,top+k,x+w,top+k),fill=255)
+            if k%4 and w>0:
+                d.line((x-w,top+k,x+w,top+k),fill=255 if not flash else round((45 if night else 195)+(210 if night else 60)*strength))
     if index==10:
         # Ripples in the shaded shallows below the mountain range.
         for j in range(38):
@@ -194,14 +199,6 @@ def sea(im,index,t,night,kind,flash,top=None,lunar=None):
             for k in range(39):
                 shift=round(sin(2*k+t*1.86)*(3+k*.22))
                 d.line((x-w+shift,start+k,x+w+shift,start+k),fill=0 if k%5 else 166)
-    if kind in ('rain','storm'):
-        for i in range(15):
-            u=(i*.229+t*1.6)%1
-            x=round((i*47+int(i*.229+t*1.6)*113)%400)
-            y=top+4+(i*23)%46
-            r=round(1+u*8)
-            if u<.85:
-                d.arc((x-r,y-1,x+r,y+2),0,180,fill=230 if night else 0)
 
 
 def plate(index,t,night,kind,when=None,traffic=True,wildlife=True):
@@ -296,7 +293,7 @@ def landscape(im,index,t,night,kind,wind,solar,when,options,tilt=0):
             d.point((x,y),fill=255)
         for x,y in ([(239,20),(260,20),(77,86)] if index==0 else [(221,24),(243,24),(138,81)]):
             d.line((x-1,y,x+1,y),fill=255)
-    if kind=='fog':
+    if kind=='fog' and not options.deep_fog:
         # Leave the foreground darker than the ridge disappearing into mist.
         im.paste(178 if not night else 114,(0,17),drift(3,t*wind+19,6))
     return im
@@ -308,13 +305,18 @@ def drops():
     return [(rng.randrange(445),rng.random(),rng.randrange(3),rng.random()) for _ in range(185)]
 
 
-def precipitate(im,t,kind,mode,wind=None,rate=None):
+def precipitate(im,t,kind,mode,wind=None,rate=None,sample=None):
     d=ImageDraw.Draw(im)
     storm=kind=='storm'
     tilt = -(.24 if storm else .07) if wind is None else max(-.42,min(.42,wind/65))
+    if sample:
+        tilt = sample.tilt
     density = 129 if storm else 91
     if rate is not None and kind!='snow':
-        density = min(185,round((42 if storm else 26)+46*rate**.5))
+        base=42 if storm else 26
+        if sample and sample.gain<.35:
+            base*=sample.gain/.35
+        density = min(185,round(base+46*rate**.5))
     for k,(base,seed,z,drift_speed) in enumerate(drops()):
         if k>=density:
             break
@@ -330,24 +332,36 @@ def precipitate(im,t,kind,mode,wind=None,rate=None):
             d.ellipse((x-radius,y-radius,x+radius,y+radius),fill=255,outline=0)
             continue
         length=5+5*z
+        if sample:
+            length=round(length * (.35 + .85*sample.gain**2))
         dx=round(-length*tilt*(.9+drift_speed*.25))
         if z>=1:
             d.line((x+1,y,x+1-dx,y+length),fill=0)
         d.line((x,y,x-dx,y+length),fill=255 if y<84 or y>138 or z>=1 else 0)
     if kind!='snow':
-        for impact,column,shift in DROPS:
-            left=(impact-t)%PERIOD
-            if left<1.20:
-                x=column*50+shift-round(left*185*tilt)
-                y=round(206-185*left)
-                tail=x-round(9*tilt)
-                d.line((tail,y-9,x,y),fill=0,width=2)
-                d.line((tail,y-9,x,y),fill=255)
-                d.ellipse((x-1,y-2,x+1,y+1),fill=255)
-            elif left>PERIOD-.22:
-                x=column*50+shift
-                r=round(2+(PERIOD-left)*36)
+        # Keep the landing coordinate fixed through each gust. Only the
+        # descending trajectory, tail and impact footprint vary with size.
+        beads = sample.drops if sample else (
+            Drop((t-at+2)%PERIOD-2, col*50+shift, 1, False) for at,col,shift in DROPS)
+        for age,x,size,splash in beads:
+            speed, length = ((142,5),(185,9),(237,14))[size]
+            if age < 0:
+                y=round(206+age*speed)
+                if y < -3:
+                    continue
+                x += round(age*speed*tilt)
+                tail=x-round(length*tilt)
+                d.line((tail,y-length,x,y),fill=0,width=2)
+                d.line((tail,y-length,x,y),fill=255)
+                if size:
+                    d.ellipse((x-size,y-size-1,x+size,y+size),fill=255)
+            elif age < (.16,.22,.30)[size]:
+                r=round(1+size+age*(25+11*size))
                 d.arc((x-r,205,x+r,209),0,180,fill=255)
+                if splash and .04<age<.21:
+                    h=round(5*sin((age-.04)*pi/.17))
+                    for sign in (-1,1):
+                        d.point((x+sign*r,206-h),fill=255)
 
 
 @lru_cache(maxsize=1)
@@ -381,19 +395,25 @@ def ink_masks(when, reading, name, index, count, mode, demo):
 
 
 def draw(index, when, reading, name, count, mode, demo, t, night, period=None,
-         rise=None, setting=None, weather=None, seasonal=True, options=None, tide=0., ferry=None, fade_step=0, tilt=0, layers=None):
+         rise=None, setting=None, weather=None, seasonal=True, options=None, tide=0., ferry=None, fade_step=0, tilt=0, layers=None, sample=None):
     import daily_motion
     import microclimate
     options=options or Options()
     from scene_moments import behind, front
     from seasonal_art import decorate
     kind=reading[2] if reading else 'unknown'
+    view=layers.travel if layers else None
     if demo is not None or not options.effects:
         layers=None
+        if demo is None:
+            sample=None
     if layers is not None:
         from california import conditions
         kind=conditions(weather.code,weather.is_day)[1] if weather else 'unknown'
-    if demo is None and options.weather_mode=='Hybrid' and mode in ('full','idle'):
+    story=layers.story if layers else None
+    if view:
+        name,index,count=view.name,view.position,view.count
+    if not view and demo is None and options.weather_mode=='Hybrid' and mode in ('full','idle'):
         from california import conditions
         condition=conditions(weather.code,weather.is_day)[0] if weather else 'Offline'
         name=f'{name}  ·  {condition}'
@@ -412,58 +432,96 @@ def draw(index, when, reading, name, count, mode, demo, t, night, period=None,
         shade=round(12*(hours-remaining)/max(1,hours+remaining)) if min(hours,remaining)>=0 else 0
         solar=(shade,lights)
     tilt,pitch=tilt if isinstance(tilt,tuple) else (tilt,0)
-    im,flash=atmosphere(index,kind,night,t,when,period,rise,setting,drift_factor,demo is not None,
-                        station,options.wildlife,pitch)
-    ocean=layers.marine if layers else None
-    if index in SEA:
-        if ocean:
-            import marine
-            measured=marine.tide(index,when,ocean)
-            if measured is not None:
-                tide=measured
-        top=SEA[index]-round(tide*4)
-        lunar=None
-        if night and demo is None and kind in ('moon','partly'):
-            from celestial import ephemeris
-            lunar=ephemeris(int(when.timestamp()//60),station)
-        sea(im,index,t,night,kind,flash,top,lunar)
-        if not ocean or not marine.draw(im,index,t,ocean,top,when):
-            microclimate.water(im,index,t,night,kind,weather,top)
-    if getattr(weather,'fog',0):
-        from atmosphere import rolling_fog
-        rolling_fog(im,index,t,night,weather)
-    motion=dict(when=when,traffic=options.traffic,wildlife=options.wildlife)
-    behind(im,index,t,night,kind,ferry=ferry,**motion)
-    im=landscape(im,index,t,night,kind,drift_factor,solar,when,options,tilt)
-    if ocean is not None and index in SEA:
-        marine.shoreline(im,index,t,tide,night)
-    if getattr(weather,'fog',0):
-        from atmosphere import crossing
-        crossing(im,index,t,night,weather)
-    daily_motion.city(im,index,t,when,night,options.traffic)
-    front(im,index,t,night,kind,**motion)
-    ambient.season(im,index,when)
-    if layers and layers.terrain:
-        from terrain import draw as draw_terrain
-        draw_terrain(im,index,t,layers.terrain,weather)
-    if weather:
-        microclimate.foreground(im,index,t,night,kind,weather,layers.haze if layers else 0.)
+    im,flash=atmosphere(11 if view else index,kind,night,t,when,period,rise,setting,drift_factor,demo is not None,
+                        station,options.wildlife,pitch,story)
+    if view:
+        from travel_art import draw as draw_destination
+        if options.cinematic or tilt:
+            im=ambient.camera(im,t,3 if options.cinematic else 0,-tilt*.80)
+        draw_destination(im,view.key,t,night,kind,options,tilt)
+    else:
+        ocean=layers.marine if layers else None
+        if index in SEA:
+            if ocean:
+                import marine
+                measured=marine.tide(index,when,ocean)
+                if measured is not None:
+                    tide=measured
+            top=SEA[index]-round(tide*4)
+            lunar=None
+            if night and demo is None and kind in ('moon','partly'):
+                from celestial import ephemeris
+                lunar=ephemeris(int(when.timestamp()//60),station)
+            sea(im,index,t,night,kind,flash,top,lunar)
+            if not ocean or not marine.draw(im,index,t,ocean,top,when):
+                microclimate.water(im,index,t,night,kind,weather,top)
+        if not options.deep_fog and getattr(weather,'fog',0):
+            from atmosphere import rolling_fog
+            rolling_fog(im,index,t,night,weather)
+        motion=dict(when=when,traffic=options.traffic,wildlife=options.wildlife)
+        behind(im,index,t,night,kind,ferry=ferry,**motion)
+        im=landscape(im,index,t,night,kind,drift_factor,solar,when,options,tilt)
+        if options.shadows and not night and kind in ('sun','partly','cloud'):
+            import sun_shadows
+            sun_shadows.draw(im,index,t,weather,when,rise,setting,kind,
+                             offset=story.drift(t) if story else 0.,
+                             cover=story.cloud if story else 0.)
+        if ocean is not None and index in SEA:
+            marine.shoreline(im,index,t,tide,night)
+        if not options.deep_fog and getattr(weather,'fog',0):
+            from atmosphere import crossing
+            crossing(im,index,t,night,weather)
+        daily_motion.city(im,index,t,when,night,options.traffic)
+        front(im,index,t,night,kind,**motion)
+        ambient.season(im,index,when)
+        if layers and layers.terrain:
+            from terrain import draw as draw_terrain
+            draw_terrain(im,index,t,layers.terrain,weather)
+        # Local rain can wet a depicted street even if the landmark's weather
+        # station is dry. Avoid duplicating the terrain layer's branch drips.
+        if options.memory and weather and weather.wet > .08 and weather.temperature > 32:
+            ground = layers.terrain if layers else None
+            if not ground or max(ground.drip,ground.melt) <= .04:
+                from terrain import draw_drips
+                draw_drips(ImageDraw.Draw(im), index, t, weather.wet)
+        if weather:
+            microclimate.foreground(im,index,t,night,kind,weather,layers.haze if layers else 0.,
+                                    depth=options.deep_fog and (kind=='fog' or weather.fog>.01))
+        if night or period in ('dawn','twilight'):
+            import night_life
+            night_life.draw(im,index,t,when,weather,kind,options,station)
+        if kind in ('rain','storm') or sample:
+            import rain_surfaces
+            rain_surfaces.draw(im,index,t,weather,sample,night)
+        if flash:
+            storm_depth.reflect(im,index,t,flash)
+        if options.deep_fog and (kind=='fog' or getattr(weather,'fog',0)>.01):
+            import depth_fog
+            depth_fog.draw(im,index,t,weather,night)
+    if flash:
+        storm_depth.illuminate(im,flash)
+    if not view and index==5 and flash:
+        # The forest canopy occludes most of a bolt: light the clearing instead.
+        strength=storm_depth.pulse(*flash)
+        im=ImageChops.add(im,forest_light().point(lambda v:round(v*strength)))
     if options.cinematic or tilt:
         im=ambient.camera(im,t,-6 if options.cinematic else 0,tilt)
     if pitch:
         im=ambient.pitch_camera(im,pitch)
-    if index==5 and flash:
-        # The forest canopy occludes most of a bolt: light the clearing instead.
-        age,_=flash
-        im=ImageChops.add(im,forest_light().point(lambda v:round(v*(1-age/.52))))
     if mode!='photo':
         strength=fade(mode)
         if fade_step and mode=='full':
             strength=Image.blend(strength,fade('idle'),fade_step/30)
         im=ImageChops.multiply(im,strength)
     frame=monochrome(im.point(TONES))
-    if kind in ('rain','storm','snow'):
-        precipitate(frame,t,kind,mode,wind,getattr(weather,'rain',None))
+    if kind in ('rain','storm','snow') or sample:
+        canopy=not view and index==5 and kind!='snow'
+        if canopy:
+            dry=frame.copy()
+        precipitate(frame,t,'rain' if sample and kind!='storm' else kind,mode,wind,getattr(weather,'rain',None),sample)
+        if canopy:
+            import rain_surfaces
+            rain_surfaces.intercept(frame,index,dry,round(tilt-6*sin(t*.083) if options.cinematic else tilt),pitch)
     if seasonal:
         decorate(frame,when,t,'full' if mode=='idle' else mode)
     if mode!='photo':

@@ -138,6 +138,8 @@ def _glaze(index, level):
             a = rng.randrange(size[0])
             d.line((a,y,a+rng.randrange(4,26),y),rng.choice((40,145)))
     for x,y,w,h in puddles:
+        w = max(2,round(w*(.28+.72*level/16)))
+        h = max(1,round(h*(.45+.55*level/16)))
         x -= x0
         y -= y0
         for k in range(-h,h+1):
@@ -164,17 +166,25 @@ def _streets(im, index, t, night, wet, rate):
     glass = glass.point(lambda p: (19 + p*.83) if night else (19 + p*.72))
     d = ImageDraw.Draw(glass)
     # Residual drips after a shower are much less frequent than rainfall.
-    period = .82 + 2.3/(1+rate) if rate else 4 + 3*(1-wet)
+    # Keep impact positions stable as the modeled rate varies. More slots
+    # fill during a burst; each wave still has its own 790 ms lifetime.
+    fraction = .06+.14*wet if not rate else .34+.66*rate/(rate+2)
     for k,(x,y,w,h) in enumerate(_STREETS[index][1]):
         x -= box[0]
         y -= box[1]
         d.line((x-w//2,y+h-1,x+w//3,y+h-1),241)
-        cycle, age = divmod(t + k*period*.618, period)
-        if age >= .79:
+        cycle, age = divmod(t + k*.59, .91)
+        if age >= .79 or (cycle*.618+k*.29)%1 > fraction:
             continue
         x += round(w*.49*sin(cycle*91+k))
         r = round(1 + min(14,w*.65)*age)
         b = min(h,1+r//4)
+        # Bend just a few reflected scan lines at the wave front. The
+        # asphalt mask still protects vehicles and rails from the distortion.
+        left, right = max(0,x-r), min(glass.width,x+r+1)
+        if right-left > 3 and 1 <= y < glass.height-1:
+            dy = 1 if age < .38 else -1
+            glass.paste(glass.crop((left,y+dy,right,y+dy+1)),(left,y))
         d.ellipse((x-r,y-b,x+r,y+b),outline=6)
         d.arc((x-r,y-b-1,x+r,y+b-1),5,176,fill=255)
         if r >= 5:
@@ -201,7 +211,7 @@ def _crystals():
     return Image.frombytes('L', (400,140), rng.randbytes(400*140))
 
 
-def foreground(im, index, t, night, kind, weather, particles=0.):
+def foreground(im, index, t, night, kind, weather, particles=0., *, depth=False):
     """Finish the exposed landscape, leaving the subsequent type pass clear."""
     if weather is None:
         return
@@ -213,7 +223,7 @@ def foreground(im, index, t, night, kind, weather, particles=0.):
         wet = _unit(getattr(weather, 'wet', None) or 0)
         if rate or kind in ('rain','storm'):
             rate = rate or (6 if kind == 'storm' else 1)
-            wet = max(wet, _unit(.57 + .19*rate**.5))
+            wet = max(wet, _unit(.16 + .08*rate**.5))
         if wet > .04:
             _streets(im, index, t, night, wet, rate)
     temperature = getattr(weather, 'temperature', None)
@@ -225,7 +235,7 @@ def foreground(im, index, t, night, kind, weather, particles=0.):
         ice = _crystals().point(lambda p: 255 if p<density else 0)
         im.paste(241,(0,100),ImageChops.multiply(ice,edge))
     visibility = getattr(weather, 'visibility', None)
-    fog = 0 if visibility is None else round(80*(1-_unit(visibility/10000)**.44))
+    fog = 0 if visibility is None else round((24 if depth else 80)*(1-_unit(visibility/10000)**.44))
     haze = round(43*_unit(((getattr(weather, 'aqi', None) or 0)-50)/160))
     haze=max(haze,round(38*_unit(particles)))
     if fog or haze:

@@ -70,6 +70,7 @@ def _page(index, favorites, names):
     _heart(d, 26, 19, favorite)
     label(d, (46, 22), names[index], 23, 660, 'lm')
     label(d, (384, 23), f'{index+1:02} / {len(names):02}', 17, 610, 'rm')
+    label(d, (200, 174), '↓  Collections', 12, 610, 'mm')
 
     sheet = _atlas()
     for side in (-1, 1):
@@ -88,9 +89,9 @@ def _page(index, favorites, names):
         d.line([(cx-side*3, 101), (cx+side*3, 108), (cx-side*3, 115)], fill=255, width=3)
 
     x, y = _origin(index)
-    d.rounded_rectangle((95, 43, 304, 172), 6, outline=255, width=3)
-    layer.paste(sheet.crop((x, y, x+_WIDTH, y+_HEIGHT)), (100, 48))
-    layer.paste(_footer(favorite), (0, 180))
+    d.rounded_rectangle((95, 36, 304, 165), 6, outline=255, width=3)
+    layer.paste(sheet.crop((x, y, x+_WIDTH, y+_HEIGHT)), (100, 41))
+    layer.paste(_footer(favorite).crop((0,3,400,35)), (0, 183))
     return layer.point([0]*110 + [255]*146, '1')
 
 

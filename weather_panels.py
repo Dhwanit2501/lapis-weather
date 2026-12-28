@@ -5,7 +5,8 @@ from itertools import islice
 from PIL import Image, ImageDraw, ImageOps
 
 from wallpaper import SIZE, font, icon, label
-from california import SETTINGS
+from weather_preview import CHOICES, SECONDS
+from california import SETTINGS, SOUND_PRESETS, VOLUMES
 
 
 def _page(title, action, title_size=25):
@@ -24,6 +25,24 @@ def _page(title, action, title_size=25):
 def _finish(layer):
     # Threshold the antialiased type and icons once, without grayscale dithering.
     return layer.point([0] * 110 + [255] * 146, '1')
+
+
+@lru_cache(maxsize=8)
+def preview(selected):
+    layer,d=_page('Weather preview','Play')
+    d.polygon(((18,16),(18,38),(36,27)),fill=255)
+    label(d,(383,28),f'{SECONDS} sec',16,620,'rm')
+    for i,choice in enumerate(CHOICES):
+        x=10+192*(i%2)
+        y=65+32*(i//2)
+        active=i==selected
+        if active:
+            d.rounded_rectangle((x,y-15,x+187,y+14),8,fill=255)
+        glyph=icon(choice.icon).resize((25,25),Image.Resampling.LANCZOS)
+        layer.paste(glyph if active else ImageOps.invert(glyph),(x+6,y-13))
+        d.text((x+37,y),choice.label,0 if active else 255,font(17,630),anchor='lm')
+    label(d,(194,198),'Swipe to select',15,610,'mm')
+    return _finish(layer)
 
 
 def _column(layer, d, x, hour, temp, kind, chance):
@@ -95,7 +114,9 @@ def forecast(frame, when, weather, location, alert=False, status=''):
 def _value(key, value):
     if key == 'interval':
         return {1440:'Daily',60:'Hourly',15:'15 min',5:'5 min'}[value]
-    if key=='weather_mode':
+    if key in VOLUMES:
+        return f'{value}%'
+    if key in ('weather_mode','collection','sound_mode'):
         return value
     if key=='lead':
         return f'{value} min'
@@ -106,23 +127,39 @@ def _value(key, value):
 
 @lru_cache(maxsize=12)
 def _settings_page(values, selected, stars):
-    group=selected//4
-    title=('Settings','Playback','Scene details','Light & power','Motion & trips','Living weather')[group]
+    # Keep both volume controls together. The final page fits the preset
+    # and four component switches in five compact rows above the toolbar.
+    group=min(selected//4,8)
+    compact=group==8
+    title=('Settings','Playback','Scene details','Light & power','Motion & trips','Living weather','Landscapes','Sound','Sound details')[group]
     layer, d = _page(title, 'Change')
     for y, knob in ((20, 23), (28, 31), (36, 25)):
         d.line((16, y, 36, y), fill=255, width=2)
         d.ellipse((knob-3, y-3, knob+3, y+3), fill=255)
-    label(d, (382, 28), f'{group+1} / {len(SETTINGS)//4}', 16, 610, 'rm')
-    label(d,(210,198),'↑ ↓ Select   ‹ › Edit',14,600,'mm')
-    for i in range(group*4,group*4+4):
+    label(d, (382, 28), f'{group+1} / 9', 16, 610, 'rm')
+    hint='Click: Sound demo' if group>=7 else ('Hold A: Sound' if group==0 else '↑ ↓ Select   ‹ › Edit')
+    label(d,(210,198),hint,14,600,'mm')
+    for i in range(group*4,group*4+(5 if compact else 4)):
         key,name=SETTINGS[i]
         value=values[i]
-        y=65+(i%4)*32
+        y=61+(i-32)*26 if compact else 65+(i%4)*32
+        half=12 if compact else 14
         ink = 0 if i == selected else 255
         if i == selected:
-            d.rounded_rectangle((10, y-14, 389, y+15), 8, fill=255)
+            d.rounded_rectangle((10, y-half, 389, y+half), 8, fill=255)
         d.text((21, y), name, ink, font(17, 610), anchor='lm')
         text=_value(key,value)
+        if key=='sound_mode' and values[33:37]!=SOUND_PRESETS[value]:
+            text='Custom · '+value
+        if key=='quiet' and value:
+            start,end=values[12:14]
+            text=(f'{start:02}:00 – {end:02}:00' if start!=end else 'Off · same hours')
+        if key in VOLUMES:
+            d.rounded_rectangle((221,y-3,319,y+3),3,outline=ink)
+            if value:
+                d.rounded_rectangle((223,y-1,223+round(.94*value),y+1),1,fill=ink)
+        if key=='collection' and value=='Local' and values[20]!='Auto IP':
+            text='Local · needs Auto IP'
         if key=='mountain' and values[20]!='Home':
             text='On in Home' if value else 'Off in Home'
         if key=='favorites_only' and not stars:
@@ -136,6 +173,23 @@ def _settings_page(values, selected, stars):
         else:
             d.text((376,y),text,ink,font(15,635),anchor='rm')
     return _finish(layer)
+
+
+@lru_cache(maxsize=16)
+def _notice(message):
+    width=round(font(16,640).getlength(message))+34
+    im=Image.new('L',(width,34))
+    d=ImageDraw.Draw(im)
+    d.rounded_rectangle((1,1,width-2,32),11,outline=255,width=2)
+    label(d,(width//2,16),message,16,640,'mm')
+    return _finish(im)
+
+
+def notice(frame,message):
+    overlay=_notice(message)
+    frame=frame.copy()
+    frame.paste(overlay,((400-overlay.width)//2,92))
+    return frame
 
 
 def settings(frame, values, selected, stars=False):

@@ -15,13 +15,14 @@ if [[ "$PWD" == "$dest" ]]; then
 fi
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
-mkdir -p "$stage/app"/{fonts,photos}
+mkdir -p "$stage/app"/{fonts,photos,sounds}
 for file in *.py; do
     case "$file" in test_*|render_previews.py|golden_gate_study.py) continue ;; esac
     install -m644 "$file" "$stage/app/"
 done
 install -m644 fonts/{Inter.ttf,OFL.txt} "$stage/app/fonts/"
 install -m644 photos/*.jpg photos/CREDITS.md "$stage/app/photos/"
+install -m644 sounds/*.wav sounds/*.md "$stage/app/sounds/"
 install -m644 gallery.png README.md "$stage/app/"
 install -m755 run-bay-area-weather.sh "$stage/app/"
 # Match the service's clean environment. Import and render without weather

@@ -448,6 +448,26 @@ def _relief(data, weather):
                                 round(data.frost*10), season, night, grass, round(data.litter*6))
 
 
+def draw_drips(d, index, t, drip):
+    # At fixed intervals a bead grows, accelerates and lands. As the surface
+    # dries, skip events rather than speeding the clock up or running backward.
+    for j,(x,y,foot) in enumerate(_TIPS[index]):
+        cycle, age = divmod(t+2.21*j, 2.32+.32*j)
+        if ((cycle*.618+j*.37)%1) > .10+.90*drip:
+            continue
+        near = foot>155
+        if age<.84:
+            p = max(0., (age-.34)*2)
+            drop = y + round((foot-y)*p*p)
+            d.line((x+1,drop-1,x+1,drop+2),7)
+            d.line((x,drop-round(4*p),x,drop+1),255)
+            if near:
+                d.point((x-1,drop+1),248)
+        elif age<1.4:
+            w = 1+round((age-.84)*(13 if near else 8))
+            d.arc((x-w,foot-1,x+w,foot+1),10,172,225)
+
+
 def draw(im, index, t, data, weather=None):
     """In place on a native L frame before camera, shading, ink and type."""
     if data is None or data.index != index:
@@ -470,21 +490,10 @@ def draw(im, index, t, data, weather=None):
             if w>1:
                 d.line((x,y-1,x,y+1),255)
     drip = max(data.drip,data.melt)
+    if drip>.04 and data.frost<.65:
+        draw_drips(d,index,t,drip)
     breeze = getattr(weather,'wind',None) or 0.
     for j,(x,y,foot) in enumerate(_TIPS[index]):
-        if drip>.04 and data.frost<.65:
-            age = (t+2.21*j)%(7.1-4.9*drip+.32*j)
-            near = foot>155
-            if age<.84:
-                p = max(0., (age-.34)*2)
-                drop = y + round((foot-y)*p*p)
-                d.line((x+1,drop-1,x+1,drop+2),7)
-                d.line((x,drop-round(4*p),x,drop+1),255)
-                if near:
-                    d.point((x-1,drop+1),248)
-            elif age<1.4:
-                w = 1+round((age-.84)*(13 if near else 8))
-                d.arc((x-w,foot-1,x+w,foot+1),10,172,225)
         if season and index in _GARDENS and not pack:
             p = ((t+j*5.31)/(12+j))%1
             if p<.5:

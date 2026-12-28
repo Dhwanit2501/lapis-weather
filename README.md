@@ -22,7 +22,7 @@ cd lapis-weather
 
 The installer tests a staged copy offline, installs the app and starts its systemd user service. It replaces any earlier **Bay Area Weather** installation, not your settings or the system Home screen. To check compatibility without installing anything, run `./install.sh --check` instead.
 
-Open **Bay Area Weather** in the app switcher (double Back from Home). Leave the device still briefly to calibrate tilt. Swipe left or right to browse, hold **A** for the gallery, or lightly tap the fingerprint sensor for the forecast. **Click** the sensor on the wallpaper to preview all eight weather effects.
+Open **Bay Area Weather** in the app switcher (double Back from Home). Leave the device still briefly to calibrate tilt. Swipe left or right to browse, hold **A** for the gallery, or lightly tap the fingerprint sensor for the forecast. **Click** the sensor on the wallpaper to choose a one-minute weather preview.
 
 **Requirements:** a Lapis device with the `ai.pamir.Lapis1` app-window API, systemd user services, Bash, curl, Git, Python 3.12+ with time-zone data, Pillow with FreeType variable-font support, and dbus-fast. Tested with Python 3.13, Pillow 13 and dbus-fast 4 on Lapis. Internet is needed for live data. This is a community app, not a firmware replacement.
 
@@ -79,12 +79,29 @@ Press Back once to switch away. The wallpaper leaves the system toolbar free.
 | Hold A for at least 0.65 seconds, then release | Open the landscape gallery |
 | Swipe up/down | Cycle clock + weather, weather only, or artwork only |
 | Light tap, without clicking | Open the six-hour forecast |
-| Physically click the fingerprint button | Start the weather and LED demo |
+| Two light taps within 340 ms | Toggle wallpaper sound and save the choice |
+| Physically click the fingerprint button | Choose a weather preview |
 
 **Gallery:** swipe left/right to browse thumbnails. Swipe up to favorite or
 unfavorite the highlighted scene. Press A to apply, or tap to cancel. Favorites
 are saved immediately, even if you cancel. You can also tap the wallpaper and
 swipe up from any forecast page to open the gallery.
+
+Swipe **down** in the gallery to preview another collection, then press **A**
+to apply it. **California** is the default and keeps its own favorites. **World**
+rotates Brooklyn Bridge, Tower Bridge, Marine Drive, the Sabarmati Riverfront,
+Mount Fuji and Tokyo. It needs no location lookup. The artwork does not change
+your clock or request weather for a tourist landmark. World uses your usual
+Auto IP, Redwood City or SF reading; California-only Landscape and Hybrid modes
+use SF while World is active.
+
+**Local** is opt-in under Settings → Landscapes → Wallpaper collection. With
+Auto IP enabled, it uses the existing network estimate outside the Bay Area to
+show a nearby featured landmark if available, plus skyline, river and hill
+illustrations inspired by the city name. These are not geographic reconstructions.
+You can also preview Local in the gallery when away. At home, without Auto IP,
+or when no city is available, it returns to California. Only the selected mode
+is saved; there is no new lookup, location permission or location history.
 
 **Forecast:** swipe left from the hourly forecast for the week, or swipe right
 for NWS alerts when present. The week includes precipitation chances, next-hour
@@ -148,20 +165,89 @@ the forecast. Under Settings → Motion & trips (page 5), turn off Lift to revea
 to keep all details visible, disable tilt or departure LEDs, or choose a 15-, 30-,
 45- or 60-minute notice. The sensor is released while hidden or saving battery.
 
-**Demo:** eight illustrative conditions, ten seconds each. Swipe left/right to
-skip forward/back, or press A to advance. The countdown is for the current
-condition. Click again or tap to exit immediately. The live feed stays separate.
+**Weather preview:** click the fingerprint button on a living wallpaper. Swipe
+up/down by row or left/right by item, then press **A** or click to play Sunny,
+Clear night, Drizzle, Rain, Heavy rain, Thunderstorm, Fog or Snow. The selected
+condition runs for 60 seconds on the current landscape. Swipe left/right or press
+A to change conditions and restart the countdown. **Tap** to return to live
+weather early. Leaving the wallpaper ends the preview. It does not save changes
+or override mute, quiet hours, battery saver or the two volume settings.
+The original eight-step, ten-seconds-per-condition tour remains available via
+`--demo` or SIGUSR1.
+
+Two extra on-device rain comparisons are available while the living wallpaper
+is visible. In a Lapis login terminal, use `systemctl --user kill --kill-whom=main --signal=USR2 bay-area-weather.service` for drizzle, light and heavy rain,
+or `systemctl --user kill --kill-whom=main --signal=RTMIN+2 bay-area-weather.service` for the uniform vs. varied foreground drop test. Each stage lasts 20 seconds. Swipe to compare or tap to return to live weather. These simulations never replace the live readings or save a setting.
+
+### Wallpaper sound (optional)
+
+Sound starts **off**. Double-tap the fingerprint sensor on the living wallpaper
+to turn it on or off. A short message confirms the change; a single tap opens
+the forecast immediately. A second tap within 340 ms closes the forecast and
+toggles sound. Other menus and demos keep their normal gestures. For the full controls, tap the wallpaper,
+press A for settings, then hold A and release to jump to **Sound** (page 8).
+Press A to toggle sound. Swipe up/down to select a row, left to increase or
+right to decrease. Each volume adjusts independently from 0–100% in steps of
+5. Setting one to zero mutes only that category. Both inherit the former shared
+volume on upgrade (20% on a new installation). Neither changes system volume.
+
+- **Wallpaper sounds** are specific to the scene: surf at Pacifica, creeks and
+  leaves at Muir Woods, birds, crickets, traffic, bells and trains.
+- **Weather sounds** include recorded rain and impacts, wind, runoff, snow,
+  thunder and coastal fog signals. Fog itself adds no artificial hiss.
+- **Weather takes priority.** Rain stops bird calls and insects, including
+  ones already playing. Light rain leaves some water and city ambience;
+  heavier rain masks more of it. Thunderstorms, heavy precipitation or wind
+  at 45 km/h or above fade out the landscape. Fog and snow soften it. The
+  landscape returns over 30 seconds after a live shower, with scattered drips
+  for the first 24 seconds. Birds and crickets wait for at least 36 seconds of
+  settled weather. More rain restarts recovery; a gust or fog delays wildlife.
+  This follows the illustrated conditions even if the Weather slider is zero:
+  muting thunder does not make the birds start singing in a storm.
+
+- **Nature** combines weather with waves, creeks, waterfalls, leaves and
+  occasional birds or nighttime insects. **Immersive** adds traffic, bells and
+  trains where appropriate. **Weather only** omits nature and city sounds.
+  **Rain only** omits wind, thunder and the landscape layers.
+- **Sound details** (page 9) selects a preset and lets you switch its four
+  components on or off. Changing presets leaves both volumes alone.
+  **Quiet hours** follows the existing bedtime
+  start and end hours (22:00–07:00 by default, local clock), independently of
+  LED dimming. Turn Quiet hours off to play at night. Equal hours disable it.
+- With sound on, physically **click** the fingerprint button on page 8 or 9 for
+  a one-minute sound tour: drizzle, heavy rain, thunderstorm, surf, forest and
+  summer night. It respects the selected mix, quiet hours and battery saver;
+  use Nature or Immersive for all six. Swipe to change scenes; tap to exit.
+- Audio stops in menus, when hidden, when muted, or during battery saving.
+  Rain impacts and lightning follow confirmed screen frames; illustrative
+  thunder arrives 0.5–1.5, 2–4 or 5–9 seconds after a nearby, middle or
+  distant flash. These are not observed strikes or measured distances.
+- [20 local audio files](sounds/CREDITS.md) include real surf, streams, falls,
+  leaves, crickets, bird and gull phrases, and three thunder rolls. Drizzle,
+  steady rain and downpours blend without changing playback speed. Urban views
+  keep the 151-second steady rain bed; forests, coasts/lakes and open country
+  add foliage, pond or grass texture. Nine short splashes follow visible impacts.
+  Wind and runoff recede during rain; rain softens before each thunder roll.
+- Dawn has more calls, afternoons longer pauses and late nights quieter beds.
+  Foreground calls take turns; a still scene can be silent. These are illustrative
+  soundscapes, not live microphones or claims about local wildlife.
+- A separate worker mixes the recordings and synthesized effects offline, sending mono PCM
+  through libpulse-simple to the selected Lapis PipeWire output. It never uses
+  the microphone or receives location identifiers from Auto IP. There is no
+  audio streaming, runtime sample download or music. If playback fails,
+  the wallpaper keeps running. The original photo and illustration modes stay silent.
 
 **Settings:** tap the wallpaper, then press A. Swipe up/down to select across
-six sections; A or horizontal swipes change a value. Tap to close. Settings
+nine sections; A or horizontal swipes change a value. Tap to close. Settings
 save at ~/.config/bay-area-weather/settings.json. Old hourly, mountain, dimming
 and seasonal choices are preserved.
 
 - Rotation: daily, hourly, 15 or 5 minutes. Shuffle deals each scene once per
   cycle. Favorites only requires at least one favorite. The default is the
   original ordered daily rotation. A manual override resets at the next boundary.
-- Living weather (page 6): from the first setting, swipe up to wrap to the
-  last page. Weather source cycles through Home, Landscape, Hybrid, Redwood City
+- Landscapes (page 7): choose
+  a collection, or toggle Moving shadows, Layered fog and Weather transitions.
+- Living weather (page 6): Weather source cycles through Home, Landscape, Hybrid, Redwood City
   and Auto IP. **Redwood City** pins the forecast to 37.4852° N, 122.2364° W
   on every wallpaper, without IP lookups or a mountain override.
   **Auto IP** uses [ipwho.is](https://ipwho.is/) over HTTPS to estimate the city
@@ -207,7 +293,32 @@ and seasonal choices are preserved.
 ## Motion and light
 
 Scene changes slide; live weather transitions dissolve. Wind affects clouds,
-rain, whitecaps and tree crowns. Rain leaves fading puddles; poor visibility
+rain, whitecaps and tree crowns. Live rain uses modeled precipitation in mm/h
+and the east-west wind component, with smooth changes between forecast updates.
+Gusts, bursts, individual drops and splashes are illustrative. The same landing
+coordinates and times drive the foreground and LED strip. Blue pulses shift
+from misty morning to indigo at night; occasional spray reaches only the two
+immediate neighbors. Live rain and weather demos use mixed drop sizes:
+fine drops fall more slowly with a faint pulse, while larger drops fall faster
+and give a longer blue glow.
+
+Rain beads run down suspension cables and drip from roof edges. Ripples follow
+exposed water and the nearest redwoods shelter parts of the path. During storms,
+lightning ranges from a glow inside a cloud to partly obscured forks and a
+sharp foreground bolt. Reflections follow the flash on water and wet pavement.
+The distance is illustrative, not a lightning detector. The strip retains the
+same golden strike cues and blue impact pulses.
+
+A near-term rain forecast can thicken the clouds without changing the current
+conditions. When reports change, rain builds over about 12 seconds or tapers
+into drizzle, then the clouds break. Watch for a faint monochrome arc after a
+low-sun shower. The forecast and temperature never come from the animation.
+Fog moves at different speeds around ridges, bridge decks and street traffic.
+Daylight shifts across facades, roads and forest clearings; after dark, watch
+for changing window lights, aircraft and moonlight on the water.
+
+Street reflections build up with wetness, shimmer under impacts and dry down
+after a shower. Trees and roof edges continue to drip. Poor visibility
 and air quality soften the distance. Watch for whales at Pacifica, mule deer
 and an eagle in Yosemite, a morning delivery truck at the Painted Ladies,
 weekday bridge traffic and fewer lit windows late at night. These are animated
@@ -223,7 +334,7 @@ fit the artwork. Meteor streaks are illustrative, not individual predictions.
 | Partly cloudy | Softer time-of-day gradients with drifting brightness |
 | Clear at night | Indigo |
 | Overcast / fog | Slate blue / drifting mist |
-| Drizzle, rain, or showers | Blue impacts follow the larger droplets on screen |
+| Drizzle, rain, or showers | Each larger drop produces a soft blue pulse that fades in place. The living wallpaper times them to frames confirmed by the display. |
 | Thunderstorm | Brief orange-yellow flashes synchronized with branching bolts, fading to amber over blue rain |
 | Snow | A slow, cool-white wave |
 
@@ -333,4 +444,4 @@ The test suite simulates display requests and sensor input. The preview generato
 
 ## Usage and credits
 
-Lapis owners are welcome to download, install and run this app on their devices. The bundled [Inter typeface](fonts/OFL.txt) and [optional photographs](photos/CREDITS.md) retain their respective licenses. The native illustrations are drawn by the included Python modules. Data providers and schedule sources are credited [above](#motion-and-light); their terms still apply.
+Lapis owners are welcome to download, install and run this app on their devices. The bundled [Inter typeface](fonts/OFL.txt), [optional photographs](photos/CREDITS.md) and [field recordings](sounds/CREDITS.md) retain their respective terms. In particular, the drizzle recording by klankbeeld is CC BY 4.0. The native illustrations are drawn by the included Python modules. Data providers and schedule sources are credited [above](#motion-and-light); their terms still apply.
