@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from california import SF, LOCATIONS, conditions
 from wallpaper import SIZE, icon, label
+import units
 
 
 @dataclass(frozen=True)
@@ -267,7 +268,7 @@ def panel(data, when):
         return im
     temps = [w.temperature for w in valid.values()]
     low, high = min(temps), max(temps)
-    label(d, (384, 21), f'{low}° – {high}° F', 16, 610, 'rm')
+    label(d, (384, 21), f'{units.degrees(low)} – {units.degrees(high)} {units.symbol()}', 16, 610, 'rm')
     for col, stations in enumerate(_COLUMNS):
         x = 16 + 192*col
         for row, station in enumerate(stations):
@@ -280,7 +281,7 @@ def panel(data, when):
             kind = conditions(w.code, w.is_day)[1]
             glyph = ImageOps.invert(icon(kind)).resize((15, 15), Image.Resampling.LANCZOS)
             im.paste(glyph, (x+86, y-7))
-            label(d, (x+136, y), f'{w.temperature}°', 13, 690, 'rm')
+            label(d, (x+136, y), units.degrees(w.temperature), 13, 690, 'rm')
             extent = 3 + round(30*(w.temperature-low)/max(1, high-low))
             d.rectangle((x+143, y-2, x+143+extent, y+1), fill=255)
     return im

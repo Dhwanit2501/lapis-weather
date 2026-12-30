@@ -243,7 +243,7 @@ volume on upgrade (20% on a new installation). Neither changes system volume.
   the wallpaper keeps running. The original photo and illustration modes stay silent.
 
 **Settings:** tap the wallpaper, then press A. Swipe up/down to select across
-twelve sections; A or horizontal swipes change a value. Tap to close. Settings
+thirteen sections; A or horizontal swipes change a value. Tap to close. Settings
 save at ~/.config/bay-area-weather/settings.json. Old hourly, mountain, dimming
 and seasonal choices are preserved.
 
@@ -293,6 +293,9 @@ and seasonal choices are preserved.
   details remain tied to the depicted place. Ocean & low clouds and Landscape
   memory can be disabled separately. Sunset glow subtly warms high-scoring
   sunsets only; the calibrated clear afternoon center stays RGB 173,93,0.
+- Units & clock (page 13; swipe up from the first setting): show temperatures in
+  **°F** or **°C** and times in **12-hour** or **24-hour** format. The defaults are
+  °F and 12-hour. Tide gauge and field note timestamps are always 24-hour.
 - Optional cinematic motion moves the background and foreground separately.
   The separate Hide details after 30s setting hides the extra details even without
   motion sensing, and makes a first tap restore them instead of opening the forecast.

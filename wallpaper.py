@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 from weather_effects import animate, monochrome
+import units
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
@@ -69,9 +70,10 @@ def icon(kind):
 
 def clock_module(layer, when):
     d = ImageDraw.Draw(layer)
-    stamp = when.strftime('%I:%M').lstrip('0')
+    stamp, _, half = units.clock(when).partition(' ')
     end = label(d, (12, 12), stamp, 51, 570)[2]
-    label(d, (end + 4, 39), when.strftime('%p'), 11, 680)
+    if half:
+        label(d, (end + 4, 39), half, 11, 680)
     label(d, (16, 61), f"{when:%A}, {when:%b} {when.day}", 14, 580)
 
 
@@ -83,7 +85,7 @@ def weather_module(layer, reading, demo=None):
         return
     temp, condition, kind, high_low = reading[:4]
     station = reading[4] if len(reading) > 4 else 'SF'
-    start = label(d, (386, 13), f'{temp}°', 36, 650, 'rt')[0]
+    start = label(d, (386, 13), units.degrees(temp), 36, 650, 'rt')[0]
     glyph = ImageOps.invert(icon(kind))
     layer.paste(glyph, (start - 33, 12))
     if demo is not None:
@@ -99,7 +101,7 @@ def weather_module(layer, reading, demo=None):
     label(d, (384, 47), caption, 11 if len(caption)>18 else 13, 650, 'rt')
     if high_low:
         high, low = high_low
-        label(d, (384, 65), f'H {high}°   L {low}°', 12, 590, 'rt')
+        label(d, (384, 65), f'H {units.degrees(high)}   L {units.degrees(low)}', 12, 590, 'rt')
     if len(reading)>5 and reading[5]:
         hint=reading[5]
         size=12 if font(12,620).getlength(hint)<=142 else 11

@@ -9,6 +9,7 @@ from datetime import datetime
 from functools import lru_cache
 
 from PIL import Image, ImageDraw
+import units
 from california import conditions, station_zone
 from wallpaper import font, label
 
@@ -101,7 +102,7 @@ class Reel:
         im=render(at.date(),self.scene,w,minute=minute,mode='photo',phase=elapsed,
                   options=replace(options,rare_moments=False,sky_events=False),
                   layers=Layers(w,travel=self.view,wall=at),seasonal=options.seasonal)
-        tag = _caption(at.strftime('%I:%M %p').lstrip('0'), w.temperature,
+        tag = _caption(units.clock(at), units.degrees(w.temperature),
                        conditions(w.code,w.is_day)[0], at.tzname() or '')
         im.paste(tag,(0,0))
         d=ImageDraw.Draw(im)
@@ -125,5 +126,5 @@ def _caption(time, temperature, conditions, zone):
     label(d,(85,18),time,19,640,'lm')
     if font(12,560).getlength(zone)<44:
         label(d,(179,19),zone,12,560,'lm')
-    label(d,(386,18),f'{temperature}°  {conditions}',14,620,'rm')
+    label(d,(386,18),f'{temperature}  {conditions}',14,620,'rm')
     return im.point([0]*110+[255]*146,'1')

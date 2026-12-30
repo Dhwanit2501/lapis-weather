@@ -5,6 +5,7 @@ from math import cos,sin,pi,exp
 from pathlib import Path
 import json
 from PIL import Image
+import units
 
 ROOM = Path.home()/'.local/state/bay-area-weather/room.json'
 
@@ -16,7 +17,7 @@ def read_room(when, path=ROOM):
         observed=datetime.fromisoformat(record['timestamp'])
         temp=float(record['fahrenheit'])
         if observed.tzinfo and 0 <= when.timestamp()-observed.timestamp() < 900 and -40<=temp<=150:
-            return f'Room {round(temp)}°F'
+            return f'Room {units.degrees(temp, unit=True)}'
     except (OSError,TypeError,ValueError,KeyError,OverflowError):
         pass
     return ''

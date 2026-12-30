@@ -12,6 +12,7 @@ import ambient
 from california import LOCATIONS, SF, conditions, station_zone
 from outlook import _fit, _number, _request, _row, _section
 from wallpaper import SIZE, font, label
+import units
 from weather_panels import _finish
 
 ACTIVITIES = ('Walks', 'Cycling', 'Car wash', 'Photography', 'Open windows', 'Beach weather')
@@ -123,7 +124,7 @@ def arrival(data, when):
     name, kind = conditions(h.code, False)
     if kind == 'unknown' and h.chance is None:
         return ''
-    parts = [f'{round(h.temp)}°F']
+    parts = [units.degrees(h.temp, unit=True)]
     if kind != 'unknown':
         parts.append({'partly': 'Clouds', 'storm': 'Storms'}.get(kind, name))
     if h.chance is not None:
@@ -190,14 +191,14 @@ def _assess(hours, start, end, activity, event):
     if breeze > wind or any(h.gust is not None and h.gust > gust for h in rows):
         return 'Wind or gusts too strong'
     if any(not low <= h.temp <= high for h in rows):
-        return f'Outside the {low}–{high}°F comfort range'
+        return f'Outside the {round(units.convert(low))}–{units.degrees(high, unit=True)} comfort range'
     aqi = rows[0].aqi
     if activity == AIR and aqi is None:
         return 'Outdoor AQI unavailable'
     if any(h.aqi is not None and h.aqi > (50 if activity == AIR else 100) for h in rows):
         return 'Outdoor AQI above 50' if activity == AIR else 'Elevated outdoor AQI'
     score = -abs(temp - (low+high)/2) - breeze - chance
-    detail = f'{round(temp)}°F  ·  Wind {round(breeze)} mph  ·  {round(chance)}% rain'
+    detail = f'{units.degrees(temp, unit=True)}  ·  Wind {round(breeze)} mph  ·  {round(chance)}% rain'
     if activity == PHOTO:
         if any(h.cloud is None for h in rows):
             return 'Cloud forecast unavailable'
@@ -214,10 +215,10 @@ def _assess(hours, start, end, activity, event):
         if peak > rain or any(h.precip > 0 or h.code >= 50 for h in after):
             return 'Rain or snow risk within 24h after washing'
         score -= peak
-        detail = f'{round(temp)}°F  ·  Next 24h: {round(peak)}% peak hourly rain risk'
+        detail = f'{units.degrees(temp, unit=True)}  ·  Next 24h: {round(peak)}% peak hourly rain risk'
     elif activity == AIR:
         score -= aqi / 2
-        detail = f'Outside {round(temp)}°F  ·  AQI {round(aqi)}  ·  {round(chance)}% rain'
+        detail = f'Outside {units.degrees(temp, unit=True)}  ·  AQI {round(aqi)}  ·  {round(chance)}% rain'
     elif aqi is None:
         detail += '  ·  AQI n/a'
     else:
@@ -262,7 +263,7 @@ def _plan(data, now, activity, notices):
 
 def _clock(t, zone=SF):
     dt = datetime.fromtimestamp(t, zone)
-    return dt.strftime('%-I:%M %p' if dt.minute else '%-I %p')
+    return units.clock(dt) if dt.minute else units.hour(dt.hour)
 
 
 def _time(w, now, zone=SF):

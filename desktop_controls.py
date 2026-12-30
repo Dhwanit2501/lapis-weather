@@ -3,6 +3,8 @@ import logging
 import travel
 from dataclasses import replace
 from california import SETTINGS, station_zone
+from living_bay import ink_masks
+from wallpaper import text_layers
 from soundscape import blocked
 from weather_preview import CHOICES
 from weather_atlas import PAGES, COAST
@@ -318,6 +320,9 @@ class Controls:
                 if key in ('interval','favorites_only','shuffle','collection','smart_rotation'):
                     self.override=None
                 state.revision+=1
+                if key in ('celsius','clock24'):
+                    text_layers.cache_clear()
+                    ink_masks.cache_clear()
                 if key=='day_replay':
                     self.toast=None
                     state.record(wall)

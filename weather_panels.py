@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageOps
 from wallpaper import SIZE, font, icon, label
 from weather_preview import CHOICES, SECONDS
 from california import SETTINGS, SOUND_PRESETS, VOLUMES
+import units
 
 
 def _page(title, action, title_size=25):
@@ -48,7 +49,7 @@ def preview(selected):
 def _column(layer, d, x, hour, temp, kind, chance):
     label(d, (x, 65), hour, 15, 610, 'mm')
     layer.paste(ImageOps.invert(icon(kind)), (x-15, 74))
-    label(d, (x, 121), f'{temp}°', 26, 660, 'mm')
+    label(d, (x, 121), temp, 26, 660, 'mm')
     if chance is None:
         label(d, (x, 156), '—', 14, anchor='mm')
         return
@@ -105,8 +106,8 @@ def forecast(frame, when, weather, location, alert=False, status=''):
     # Compare instants, not Pacific wall times, across the repeated fall hour.
     upcoming = (entry for entry in getattr(weather, 'hourly', ())
                 if entry[0].timestamp() > now)
-    hours = tuple((dt.astimezone(when.tzinfo).strftime('%I %p').lstrip('0'),
-                   temp, kind, chance)
+    hours = tuple((units.hour(dt.astimezone(when.tzinfo).hour),
+                   units.degrees(temp), kind, chance)
                   for dt, temp, kind, chance in islice(upcoming, 6))
     return _forecast_page(location, hours, alert, status).copy()
 
@@ -121,21 +122,25 @@ def _value(key, value):
     if key=='lead':
         return f'{value} min'
     if key in ('wake','bed'):
-        return f'{value%12 or 12} {"AM" if value<12 else "PM"}'
+        return units.hour(value)
+    if key=='celsius':
+        return '°C' if value else '°F'
+    if key=='clock24':
+        return '24-hour' if value else '12-hour'
     return 'On' if value else 'Off'
 
 
 @lru_cache(maxsize=12)
 def _settings_page(values, selected, stars):
     # Keep the old setting IDs and allow five-row pages without reindexing.
-    starts=(*range(0,33,4),37,41,45,len(SETTINGS))
+    starts=(*range(0,33,4),37,41,45,50,len(SETTINGS))
     group=next(i for i,end in enumerate(starts[1:]) if selected<end)
     start=starts[group]
     rows=starts[group+1]-start
     compact=rows==5
     title=('Settings','Playback','Scene details','Light & power','Motion & trips',
            'Living weather','Landscapes','Sound','Sound details','Living scenes',
-           'Depth & sky','Lens & replay')[group]
+           'Depth & sky','Lens & replay','Units & clock')[group]
     layer, d = _page(title, 'Change')
     for y, knob in ((20, 23), (28, 31), (36, 25)):
         d.line((16, y, 36, y), fill=255, width=2)
@@ -143,7 +148,7 @@ def _settings_page(values, selected, stars):
     label(d, (382, 28), f'{group+1} / {len(starts)-1}', 16, 610, 'rm')
     hint='Click: Sound demo' if group in (7,8) else ('Hold A: Sound' if group==0 else '↑ ↓ Select   ‹ › Edit')
     if group==11:
-        hint=('Click: Play today' if values[-1] else 'Opt in · RAM only') if selected==49 else (
+        hint=('Click: Play today' if values[49] else 'Opt in · RAM only') if selected==49 else (
             'A + swipe: Wipe' if selected==46 else '↑ ↓ Select   ‹ › Edit')
     label(d,(210,198),hint,14,600,'mm')
     for row in range(rows):
