@@ -4,7 +4,7 @@ A living wallpaper for the **400 × 240 monochrome display on Lapis**. Watch rai
 
 ![Animated Golden Gate Bridge in a night storm with rain and a localized lightning strike](docs/images/storm.gif)
 
-[Install on Lapis](#install-on-lapis) · [Screenshots](#screenshots) · [Controls](#controls) · [Weather Atlas](#weather-atlas) · [Update or uninstall](#update-or-uninstall)
+[Install on Lapis](#install-on-lapis) · [Screenshots](#screenshots) · [All 74 scenes](#all-74-scenes) · [Controls](#controls) · [Weather Atlas](#weather-atlas) · [Update or uninstall](#update-or-uninstall)
 
 - **74 animated landscapes** across California, California+, India and World, plus optional Local art. Browse the gallery, save California favorites or let weather and daylight guide the rotation.
 - **Six-hour and seven-day forecasts**, NWS alerts, a radar loop, observed tides, air quality and a planetarium.
@@ -44,7 +44,20 @@ Then rerun `./install.sh`. A preview can be rendered without starting a second a
 
 ## Screenshots
 
-These are frames from the app renderer, enlarged 2× with the system toolbar cropped out. Weather values are examples, not current observations. The GIF above contains a brief lightning effect.
+These previews come from the app’s one-bit renderer, with the system toolbar cropped out. They use sample weather, not live readings. The storm above includes a brief lightning strike.
+
+| Panoramic tilt · Golden Gate Bridge | Rolling surf · Half Moon Bay |
+| :-- | :-- |
+| ![Tilting reveals both approaches to the Golden Gate while the clock stays fixed](docs/images/tilt.gif) | ![A surfer rides a curling wave at Half Moon Bay](docs/images/surf.gif) |
+| **India · Taj Mahal** | **World · Iceland** |
+| ![Taj Mahal by day with the San Francisco home clock above and Agra time and temperature beside the pin](docs/images/taj-mahal.png) | ![Northern lights over a church and mountains in Iceland](docs/images/northern-lights.png) |
+| **Big Sur · rain in 20 min** | **Settings · Units & clock** |
+| ![Big Sur at 15:10 with a 20°C reading and a rain countdown](docs/images/countdown.png) | ![Settings page 13 with Celsius and the 24-hour clock selected](docs/images/units-clock.png) |
+
+To use the formats shown above, tap the wallpaper, press **A** and swipe up once from the first setting. The defaults are °F and a 12-hour clock.
+
+<details>
+<summary>More California landscapes and app screens</summary>
 
 | Golden Gate Bridge · sun | Lake Tahoe · snow |
 | :-- | :-- |
@@ -53,12 +66,27 @@ These are frames from the app renderer, enlarged 2× with the system toolbar cro
 | ![Fog along the Pacifica cliffs](docs/images/pacifica.png) | ![Point Reyes Lighthouse under a starry sky](docs/images/point-reyes.png) |
 | **Cable Car · Nob Hill** | **Yosemite · Tunnel View** |
 | ![Cable car passing the hilltop houses](docs/images/cable-car.png) | ![Yosemite Valley in the afternoon](docs/images/yosemite.png) |
-| **Gallery** | **Hourly forecast** |
+| **Weather preview** | **Daily Replay · Monterey** |
+| ![Choose one of eight weather previews, with heavy rain selected](docs/images/weather-preview.png) | ![Replay timeline over Monterey with the reconstructed afternoon sky](docs/images/daily-replay.png) |
+| **Gallery** | **Hourly forecast · °C and 24-hour time** |
 | ![Favorite a scene in the horizontal carousel](docs/images/gallery.png) | ![Six hourly temperatures and rain chances](docs/images/forecast.png) |
 | **Weather Atlas** | **Planets & Moon** |
 | ![The eight Weather Atlas sections](docs/images/atlas.png) | ![Planet bearings, moonrise, moonset and meteor calendar](docs/images/planetarium.png) |
 
-## The original California collection
+</details>
+
+## All 74 scenes
+
+Open a collection to see every wallpaper in gallery order. The clock and weather stay visible, just as they do when the scene counter fades.
+
+| Collection | Scenes | Preview |
+| :-- | --: | :-- |
+| California | 20 | [Golden Gate Bridge to Santa Cruz](docs/images/scenes-california.png) |
+| California+ | 16 | [Joshua Tree to Mammoth Lakes](docs/images/scenes-california-plus.png) |
+| India | 16 | [Gateway of India to Gir National Park](docs/images/scenes-india.png) |
+| World | 22 | [Brooklyn Bridge to the Maldives](docs/images/scenes-world.png) |
+
+### The original California collection
 
 The default rotation changes at Pacific midnight, in this order:
 
