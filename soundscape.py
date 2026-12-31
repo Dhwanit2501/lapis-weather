@@ -26,7 +26,16 @@ TOUR = (Demo('Drizzle',1,5,RAIN_SAMPLES[0]),Demo('Heavy rain',8,5,RAIN_SAMPLES[2
 _SURFACES = ('metal','roof','roof','water','stone','leaves','metal','road','metal',
              'road','water','stone','stone','water','water','roof','water','stone','leaves','water')
 _DEST = {'nyc':6,'london':6,'mumbai':19,'ahmedabad':13,'fuji':10,'tokyo':15,
-         'city':9,'river':13,'hills':18}
+         'city':9,'river':13,'hills':18,
+         'alps':10,'paris':7,'venice':13,'sydney':16,'iceland':4,'dubai':9,
+         'gateway':16,'unity':13,'oldcity':15,'taj':13,'udaipur':13,'kutch':9,
+         'joshua':9,'deathvalley':9,'shasta':11,'halfmoon':3,'mendocino':4,'sequoia':5,
+         'amritsar':13,'varanasi':13,'jaipur':15,'kerala':10,'goa':19,
+         'kashmir':10,'sealink':6,'bengaluru':1,'somnath':4,'gir':18,
+         'centralpark':1,'bigben':7,'kyoto':13,'santorini':17,'singapore':6,
+         'fjords':12,'hongkong':6,'rockies':10,'amsterdam':13,'maldives':3,
+         'lakeshasta':10,'sandiego':16,'griffith':9,'malibu':3,'redwoods':5,
+         'carmel':17,'sanjose':7,'oakland':6,'berkeley':9,'mammoth':10}
 _COAST = (0,3,4,6,12,14,16,17,19)
 _TOWN = (0,1,2,6,7,8,9,13,15,16,19)
 # Bridge decks and city streets keep the approved urban rain bed. Coasts,
@@ -136,7 +145,8 @@ def mix(c,o,recovery=None,stable=None):
     presence=landscape_gain(c) if o.wallpaper_volume else 0.
     if late:presence*=.38
     surface=_SURFACES[i]
-    profile={'river':'water','fuji':'open','city':'urban','hills':'open'}.get(c.destination,_PROFILES[i])
+    profile={'river':'water','fuji':'open','city':'urban','hills':'open',
+             'alps':'open','dubai':'urban','unity':'open','taj':'urban'}.get(c.destination,_PROFILES[i])
     # Recovery is measured from the final displayed rain, including the
     # taper, never from a demo, a forecast or accumulated ground wetness.
     elapsed=60. if recovery is None else recovery
@@ -172,7 +182,7 @@ def mix(c,o,recovery=None,stable=None):
     # weather, never to nature or traffic, even in Weather only mode.
     if weather and not rain_only and foggy and not wet and i in _COAST:
         calls['foghorn']=110
-    if presence and o.city_audio:
+    if presence and o.city_audio and c.destination not in ('joshua','deathvalley','kutch'):
         if i in _TOWN:
             levels['city']=.36*activity
             levels['traffic']=(.52 if i in (0,6,7,8,9,15,19) else .22)*activity

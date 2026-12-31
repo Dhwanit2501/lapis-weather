@@ -87,12 +87,20 @@ SETTINGS = (
     ('sound_mode','Sound mode'),
     ('rain_audio','Rain & wind'), ('thunder','Thunder'),
     ('nature_audio','Nature & wildlife'), ('city_audio','City & transport'),
+    ('smart_rotation','Smart rotation'), ('weather_hints','Weather hints'),
+    ('rare_moments','Rare moments'), ('seasons','Seasonal scenery'),
+    ('panorama','Panoramic tilt'), ('water_motion','Water motion'),
+    ('cloud_depth','Cloud depth'), ('sky_events','Sky events'),
+    ('scene_cuts','Cinematic transitions'), ('glass','Weather glass'),
+    ('lettering','Weather typography'), ('destination','Destination weather'),
+    ('day_replay','Daily replay'),
 )
 SOUND_PRESETS = {'Nature':(True,True,True,False),'Immersive':(True,True,True,True),
                  'Weather only':(True,True,False,False),'Rain only':(True,False,False,False)}
 SOUND_MODES = tuple(SOUND_PRESETS)
 VOLUMES = ('wallpaper_volume','weather_volume')
-COLLECTIONS = ('California','Local','World')
+TRAVEL_COLLECTIONS = ('World','India','California+')
+COLLECTIONS = ('California','Local',*TRAVEL_COLLECTIONS)
 INTERVALS = (1440,60,15,5)
 
 
@@ -143,6 +151,19 @@ class Options:
     thunder: bool = True
     nature_audio: bool = True
     city_audio: bool = False
+    smart_rotation: bool = False
+    weather_hints: bool = True
+    rare_moments: bool = True
+    seasons: bool = True
+    panorama: bool = True
+    water_motion: bool = True
+    cloud_depth: bool = True
+    sky_events: bool = True
+    scene_cuts: bool = True
+    glass: bool = True
+    lettering: bool = True
+    destination: bool = False
+    day_replay: bool = False
 
     @property
     def hourly(self):

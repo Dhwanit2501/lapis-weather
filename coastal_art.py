@@ -352,54 +352,26 @@ def _plate(index, night):
     return plate
 
 
-def _spray(d, x, y, phase, height):
-    # The crest climbs, peels back in a fan and drains along the reef.
-    age = phase % 1
-    spread = round(4 + 11*age)
-    h = round(height * max(0, sin(min(1, age*1.7)*pi))**2)
-    d.line((x-spread,y+1,x+spread+6,y+1), INK)
-    d.line((x-spread-3,y,x+spread+2,y), WHITE)
-    d.line((x-spread,y+2,x+spread//2,y+2), WHITE)
-    if h:
-        d.polygon([(x-8,y),(x-4,y-1),(x-3,y-h//2),(x-6,y-h),
-                   (x-2,y-h//2-1),(x,y-h),(x+1,y-h//3),(x+4,y-h//2),
-                   (x+3,y-1),(x+8,y)], WHITE)
-    if .22 < age < .68:
-        for k in range(7):
-            u = age*1.65 - k*.026
-            dx = round((k*3-12)*u)
-            dy = round(height*(1+k%3*.21)*4*u*(1-u))
-            d.point((x+dx,y-dy), WHITE)
-
-
 def coast(index, t, night, storm):
     """Return independent 400×240 luminance and binary coverage planes."""
     plate = _plate(index, night).copy()
     d = ImageDraw.Draw(plate)
-    phase = t * (.54 if storm else .32)
-    if index == 3:
-        _spray(d, 82, 154, phase+.12, 8 if storm else 4)
-        _spray(d, 209, 171, phase+.59, 16 if storm else 9)
-        _spray(d, 290, 173, phase*.81+.33, 19 if storm else 10)
-        _spray(d, 370, 179, phase*1.08+.05, 14 if storm else 8)
-    else:
-        _spray(d, 48, 159, phase+.14, 9 if storm else 5)
-        _spray(d, 86, 174, phase*.85+.63, 15 if storm else 8)
-        if night or storm:
-            # Fresnel lens flash stays within the lantern; no painted sky.
-            angle = t*(2*pi/5)
-            strength = (1 + cos(angle))**7 / 128
-            cx = 182 + round(9*sin(angle))
-            r = 1 + round(5*strength)
-            d.rectangle((177,55,188,66), SHADE)
-            d.line((178,55,178,66), WHITE)
-            d.line((186,55,186,66), WHITE)
-            d.ellipse((cx-r,61-r,cx+r,61+r), WHITE)
-            w = round(16*strength)
-            d.line((cx-w,61,cx+w,61), WHITE)
-            if strength > .4:
-                d.line((cx,51,cx,71), WHITE)
-                d.line((cx-5,60,cx+5,60), WHITE)
-                d.line((cx-5,62,cx+5,62), WHITE)
+    # Wave impacts are painted from the incoming sea phase, not a second clock.
+    if index == 4 and (night or storm):
+        # Fresnel lens flash stays within the lantern; no painted sky.
+        angle = t*(2*pi/5)
+        strength = (1 + cos(angle))**7 / 128
+        cx = 182 + round(9*sin(angle))
+        r = 1 + round(5*strength)
+        d.rectangle((177,55,188,66), SHADE)
+        d.line((178,55,178,66), WHITE)
+        d.line((186,55,186,66), WHITE)
+        d.ellipse((cx-r,61-r,cx+r,61+r), WHITE)
+        w = round(16*strength)
+        d.line((cx-w,61,cx+w,61), WHITE)
+        if strength > .4:
+            d.line((cx,51,cx,71), WHITE)
+            d.line((cx-5,60,cx+5,60), WHITE)
+            d.line((cx-5,62,cx+5,62), WHITE)
     return plate.split()
 

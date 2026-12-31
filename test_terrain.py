@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageChops
 
+import marine
 import terrain as tr
 from california import LOCATIONS, SF, UTC, Weather, landscape_station
 
@@ -120,6 +121,156 @@ class TerrainTests(unittest.TestCase):
         after = memory([13]*72,[22]+[0]*71,[])
         self.assertLess(after['wet'],.01)
         self.assertGreater(after['soil'],.25)
+
+    def test_four_weeks_replayed_but_last_week_chart_and_fixed_site_cache(self):
+        # The old shower is outside every rain bar, but roots retain water.
+        wet = hours([12]*672, [0]*384+[24]+[0]*287)
+        self.get.return_value = wet
+        data = tr.fetch(9,NOW)
+        self.assertEqual(self.get.call_args.kwargs['past_hours'],671)
+        self.assertEqual(data.rain,(0.,)*7)
+        self.assertTrue(all(data.rain_complete))
+        self.assertLess(data.wet,.01)
+        self.assertGreater(data.soil,.25)
+        self.assertEqual(tr.fetch(9,NOW),data)
+        self.get.assert_called_once()
+        self.assertEqual(list(self.cache.iterdir()),[self.cache/'9-hours.json'])
+        self.get.side_effect = OSError('offline')
+        with self.assertLogs('terrain'):
+            missing = tr.fetch(9,NOW+timedelta(hours=25))
+        self.assertIsNone(missing.history)
+        self.assertEqual((missing.soil,missing.dry,missing.runoff),(0,0,0))
+
+    def test_only_elapsed_model_hours_and_no_partial_day_claims(self):
+        body = hours([11]*169,[0]*168+[100])
+        cutoff = STAMP-3600
+        estimate = tr._memory(tr._history(body,STAMP,cutoff),STAMP,None)
+        self.assertEqual(estimate['history'],cutoff)
+        self.assertEqual(estimate['wet'],0)
+        self.assertEqual(estimate['rain'],(0,)*7)
+        self.assertFalse(estimate['rain_complete'][-1])
+        self.assertFalse(estimate['depth_known'])
+        with patch.object(tr,'label') as label:
+            tr.panel(tr.Terrain(11,NOW,**estimate),NOW)
+            strings = [c.args[2] for c in label.call_args_list]
+            self.assertIn('Snow —',strings)
+            self.assertIn('Ground uncertain',strings)
+            self.assertTrue(any('partial' in s for s in strings))
+            self.assertFalse(any('0.00 in' in s for s in strings))
+
+    def test_green_up_dry_spell_and_gaps(self):
+        def after(count, initial=25, temp=14):
+            body = hours([temp]*count,[initial]+[0]*(count-1))
+            return tr._memory(tr._history(body,STAMP),STAMP,None)
+        storm, day, lush, old = (after(n) for n in (1,24,96,336))
+        self.assertLess(storm['soil'],day['soil'])
+        self.assertLess(day['soil'],lush['soil'])
+        self.assertGreater(lush['soil'],old['soil'])
+        self.assertGreater(old['soil'],after(336,temp=28)['soil'])
+        self.assertEqual(after(673)['soil'],0)  # outside the replay window
+        week, fortnight, month = (after(n,0) for n in (168,336,672))
+        self.assertEqual(week['dry'],0)
+        self.assertLess(0,fortnight['dry'])
+        self.assertLess(fortnight['dry'],month['dry'])
+        for field in ('rain','temperature_2m','showers'):
+            body = hours([12]*672,[0]*672)
+            body['hourly']['showers'] = [0]*672
+            body['hourly'][field][-12] = None
+            result = tr._memory(tr._history(body,STAMP),STAMP,None)
+            self.assertEqual(result['dry'],0)
+            self.assertFalse(result['rain_complete'][-1])
+            self.assertFalse(result['snow_complete'])
+        # Dark live pasture and bright straw use the same hillside geometry.
+        def hill(row):
+            plate = Image.new('L',(400,240),127)
+            tr.draw(plate,9,0,tr.Terrain(9,NOW,**row))
+            return sum(plate.crop((12,125,72,133)).tobytes())
+        self.assertLess(hill(lush),hill(week))
+        self.assertGreater(hill(month),hill(week))
+
+    def test_fallen_leaves_never_move_the_ground_contour(self):
+        # With fully wet ground every contour sample glints. Drawing leaves
+        # must not change the start coordinate used by subsequent samples.
+        for index in sorted(tr._LEAF_BEDS):
+            def glints(litter):
+                return tr._cover(index,0,0,12,0,0,True,4,litter)[2]
+            expected = glints(0)
+            self.assertTrue(expected)
+            for density in range(1,8):
+                with self.subTest(index=index,density=density):
+                    self.assertEqual(glints(density),expected)
+
+    def test_snowmelt_contributes_to_runoff_and_widens_only_the_falls(self):
+        # A snowfall eleven days ago survives the freeze, melts over the last
+        # two days and feeds the veil without requiring or altering a gauge.
+        def thaw(warm):
+            temp = [-4]*216 + [warm]*48
+            body = hours(temp,[0]*264,[12]+[0]*263)
+            return tr.Terrain(11,NOW,**tr._memory(tr._history(body,STAMP),STAMP,None))
+        frozen, melting = thaw(-2), thaw(10)
+        self.assertEqual(frozen.depth,12)
+        self.assertGreater(frozen.depth,melting.depth)
+        self.assertGreater(melting.melt,.1)
+        self.assertGreater(melting.runoff,frozen.runoff)
+        self.assertEqual(melting.fresh,0)
+        row = tr.Terrain(11,NOW,runoff=melting.runoff)
+        self.assertIsNone(row.gauge)
+        base = Image.new('L',(400,240),66)
+        art = base.copy()
+        tr.draw(art,11,1,row)
+        change = ImageChops.difference(art,base).getbbox()
+        self.assertIsNotNone(change)
+        self.assertGreaterEqual(change[0],275)
+        self.assertLess(change[3],150)
+        other = base.copy()
+        tr.draw(other,10,1,replace(row,index=10))
+        self.assertEqual(other,base)
+
+    def test_shade_and_wind_outlast_exposed_wetness(self):
+        body = hours([14]*49,[12]+[0]*48)
+        body['hourly']['wind_gusts_10m'] = [70]+[0]*48
+        data = tr.Terrain(5,NOW,**tr._memory(tr._history(body,STAMP),STAMP,None))
+        self.assertLess(data.wet,.04)
+        self.assertGreater(data.shade,.2)
+        self.assertGreater(data.litter,.3)
+        self.assertGreater(data.runoff,.1)
+        def render(row):
+            plate = Image.new('L',(400,240),127)
+            tr.draw(plate,row.index,0,row)
+            return plate
+        self.assertNotEqual(render(data),render(replace(data,shade=0)))
+        self.assertNotEqual(render(data),render(replace(data,litter=0)))
+        snow = replace(data,depth=7)
+        self.assertEqual(render(snow),render(replace(snow,shade=0,litter=0)))
+        self.get.assert_not_called()
+
+    def test_ebb_requires_recent_observed_high_and_fresh_matching_gauge(self):
+        base = Image.new('L',(400,240),100)
+        high = marine.Level(STAMP-7200,6.1,'v')
+        low = marine.Level(STAMP-360,2.3,'p')
+        def coast(index,levels=(high,low)):
+            return marine.Marine(index,NOW,marine._GAUGE.get(index,9414290),None,
+                                 {high.stamp:8},(),levels,None,None,None)
+        def trace(index,sample,when=NOW):
+            plate = base.copy()
+            tr.shoreline(plate,index,2,sample,when,False)
+            return plate
+        for index in marine.SCENES:
+            bbox = ImageChops.difference(trace(index,coast(index)),base).getbbox()
+            self.assertIsNotNone(bbox,index)
+            self.assertGreater(bbox[1],135)
+            self.assertLess(bbox[3],185)
+        for levels in ((), (low,), (low,replace(high,stamp=STAMP)),
+                       (replace(high,stamp=STAMP-22000),low),
+                       (high,replace(low,stamp=STAMP+60)),
+                       (replace(high,feet=3.9),low)):
+            self.assertEqual(trace(3,coast(3,levels)),base)
+        self.assertEqual(trace(3,coast(3),NOW+timedelta(minutes=25)),base)
+        self.assertEqual(trace(3,replace(coast(3),station=9413450)),base)
+        self.assertEqual(trace(3,coast(4)),base)
+        self.assertEqual(trace(10,coast(10)),base)
+        self.assertEqual(trace(3,None),base)
+        self.get.assert_not_called()
 
     def test_future_hours_invalid_values_and_duplicates(self):
         body = hours([10,11,12],[2,2,float('nan')],[1,1,50])

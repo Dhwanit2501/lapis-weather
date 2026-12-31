@@ -11,22 +11,24 @@ def flow(when):
     """Overnight, shoulder hours, ordinary daytime, weekday commute."""
     if when is None:
         return 2
-    h = when.hour
-    if h < 5 or h >= 23:
-        return 0
-    if h < 7 or h >= 20:
-        return 1
-    if when.weekday() < 5 and (7 <= h < 10 or 16 <= h < 19):
-        return 3
-    return 2
+    # Keep the original four slot tables. Artists, reflections and fog lamps
+    # must all select the same slot, including at weekend brunch and dusk.
+    from city_life import activity
+    level=activity(when,'sun')
+    return 0 if level<.12 else 1 if level<.5 else 2 if level<.83 or when.weekday()>=5 else 3
 
 
 def lights_out(when, night):
     """Stable steps for caching plates; a few rooms stay lit until dawn."""
     if not night or when is None:
         return 0
+    hour=when.hour
+    # Friday and Saturday nights stay lit an hour later. Saturday and
+    # Sunday bedrooms also wake later, without shifting the solar clock.
+    if (hour>=21 and when.weekday() in (4,5)) or (hour<=8 and when.weekday()>=5):
+        hour=(hour-1)%24
     return (8, 9, 9, 9, 8, 6, 3, 1, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 6)[when.hour]
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 6)[hour]
 
 
 def lit(x, y, off):

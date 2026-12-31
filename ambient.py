@@ -59,9 +59,9 @@ def pitch_camera(im, dy):
         return im
     out=Image.new('L',im.size)
     out.paste(im,(0,dy))
-    # The lower 25 rows are behind the system toolbar and supply overscan.
-    # Stretch only the outer edge to fill the exposed rows.
-    edge=10 if dy>0 else 22
+    # Use the actual lower rows as overscan; only pad the part behind the
+    # system toolbar. Do not distort foreground objects in the visible area.
+    edge=10 if dy>0 else 1
     y=0 if dy>0 else im.height-edge
     height=edge+abs(dy)
     strip=im.crop((0,y,im.width,y+edge)).resize((im.width,height),Image.Resampling.NEAREST)

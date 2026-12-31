@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import contextlib
+from copy import copy
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -14,7 +15,7 @@ import socket
 import struct
 import subprocess
 from auto_location import City, Locator, MODE as AUTO_IP
-from california import (Weather, Options, SF, UTC, LOCATIONS, EPOCH, slot, station_zone,
+from california import (Weather, Options, SF, UTC, LOCATIONS, EPOCH, slot, station_zone, TRAVEL_COLLECTIONS,
                         conditions, parse_weather, fetch_weather)
 
 from dbus_fast import BusType
@@ -34,10 +35,12 @@ import weather_preview as preview
 from wallpaper_audio import Output
 import weather_atlas as atlas
 import travel
+import day_replay
 from weather_story import Front
 import departure
 from desktop_controls import Controls
 from wallpaper_motion import Transition
+from scene_loader import SceneLoader
 from bay_area_scenes import SCENES as ORIGINAL_SCENES, draw_scene
 
 SCENES = ORIGINAL_SCENES + (
@@ -90,7 +93,7 @@ def artwork(index, illustrations=False):
     return ImageOps.fit(draw_scene(index), SIZE, method=Image.Resampling.NEAREST)
 
 
-def render(day, index, weather, illustrations=False, minute=None, mode='full', demo=None, phase=0, style='living', seasonal=True, options=None, tide=0., ferry=None, fade=0, tilt=0, layers=None, exposure=None):
+def render(day, index, weather, illustrations=False, minute=None, mode='full', demo=None, phase=0, style='living', seasonal=True, options=None, tide=0., ferry=None, fade=0, tilt=0, layers=None, exposure=None, *, split=False):
     zone = station_zone(getattr(weather,'station',0))
     minute = minute or datetime.now(zone).timetz().replace(second=0, microsecond=0)
     when = datetime.combine(day, minute, tzinfo=minute.tzinfo or zone)
@@ -98,6 +101,8 @@ def render(day, index, weather, illustrations=False, minute=None, mode='full', d
     if weather:
         reading = (weather.temperature, *conditions(weather.code, weather.is_day),
                    weather.extremes.get(day), LOCATIONS[weather.station][1])
+        if demo is None and layers and layers.hint and (not options or options.weather_hints):
+            reading+= (layers.hint,)
     tour = demo if isinstance(demo,soundscape.Demo) else None
     choice = demo if isinstance(demo,preview.Choice) else None
     if tour or choice:
@@ -124,6 +129,11 @@ def render(day, index, weather, illustrations=False, minute=None, mode='full', d
     if not illustrations and style == 'living':
         if layers is not None and demo is None:
             weather=layers.weather
+        if layers and layers.destination and demo is None and weather:
+            # Use the landmark's clock for the illustration only; the reading
+            # and HUD clock remain tied to the user's station.
+            layers=replace(layers,hud_time=when)
+            when=when.astimezone(station_zone(weather.station))
         rise, setting, period = lighting(when, weather, demo)
         if demo is not None:
             # Simulated weather stays local to this preview frame, including
@@ -146,7 +156,7 @@ def render(day, index, weather, illustrations=False, minute=None, mode='full', d
         night = period in ('night', 'twilight') or (period == 'dawn' and when < rise)
         return living_bay.draw(index, when, reading, SCENES[index][0], len(SCENES), mode, demo,
                                phase, night, period, rise, setting, weather,
-                               seasonal, options, tide, ferry, fade, tilt, layers, exposure)
+                               seasonal, options, tide, ferry, fade, tilt, layers, exposure,split=split)
     index %= len(ORIGINAL_SCENES)
     return compose(artwork(index, illustrations), when, reading,
                    ORIGINAL_SCENES[index][0], index, len(ORIGINAL_SCENES), mode, demo, phase)
@@ -379,10 +389,17 @@ class State:
     _trip: departure.Trip | None = None
     _hint_key: tuple | None = None
     _hint: str = ''
+    _weather_hint_key: tuple | None = None
+    _weather_hint: str = ''
     rain_preview: bool = False
     size_preview: bool = False
     sound_preview: bool = False
     single_preview: bool = False
+    journal: day_replay.Journal = field(default_factory=day_replay.Journal)
+
+    def record(self,wall):
+        self.journal.update(self.options.day_replay,self.station,wall,
+                            self.live(wall) if self.options.day_replay else None)
 
     @property
     def choice(self):
@@ -469,6 +486,19 @@ class State:
                 return replace(data,notices=active)
         return data
 
+    def weather_hint(self,local,weather):
+        if not self.options.weather_hints or not weather or weather.station!=self.station:
+            return ''
+        outlook=self.recent_outlook(local)
+        window=self.window_data(self.station,local)
+        key=(self.revision,int(local.timestamp()//60),self.station,weather.fetched,
+             weather.code,weather.temperature,outlook is not None,window is not None)
+        if key!=self._weather_hint_key:
+            from weather_hint import describe
+            self._weather_hint=describe(local,weather,outlook,window)
+            self._weather_hint_key=key
+        return self._weather_hint
+
     def sky_data(self,station,when):
         data=self.skies.get(station)
         if data and data.fetched and 0<=when.timestamp()-data.fetched.timestamp()<5400:
@@ -483,6 +513,7 @@ class State:
         if station!=self.station:
             old = self.station
             self.station=station
+            self.journal.clear()
             if isinstance(old, City):
                 for cache in (self.mountains,self.outlooks,self.outlook_times,self.windows,self.skies):
                     cache.pop(old,None)
@@ -501,7 +532,7 @@ class State:
     def live(self, when):
         if self.locating():
             return None
-        if self.options.weather_mode=='Landscape' and self.options.collection!='World':
+        if self.options.weather_mode=='Landscape' and self.options.collection not in TRAVEL_COLLECTIONS:
             w=self.local(self.station,when)
         else:
             source=self.mountains.get(self.station) if self.station else self.weather
@@ -573,6 +604,7 @@ async def weather_loop(state, changed):
                 else:
                     state.weather = w
                 state.revision+=1
+                state.record(datetime.now(SF))
                 LOG.info('%s: %s°F, %s; %s hourly readings', station_tag(station),
                          w.temperature, conditions(w.code,w.is_day)[0],len(w.hourly))
                 changed.set()
@@ -775,6 +807,10 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
             await asyncio.sleep(60)
 
     transition = Transition()
+    loader = SceneLoader()
+    held = held_cue = None
+    held_sync = False
+    held_rain = None
     rain_track = RainTrack()
     front = Front()
     next_frame = 0
@@ -801,6 +837,11 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
             today = wall.date()
             if ui.toast and loop.time()>=ui.toast_end:
                 ui.toast=None
+            if ui.reel and (loop.time()-ui.reel.start>=day_replay.SECONDS or
+                            ui.reel.reports[0].station!=state.station or
+                            ui.reel.reports[0].fetched.date()!=wall.astimezone(station_zone(state.station)).date()):
+                ui.reset(loop.time())
+                prepared=None
             if state.demo is not None and ui.page:
                 ui.reset(loop.time())
             if recv in done:
@@ -834,6 +875,8 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
                     pending, last_frame, prepared = None, None, None
                     ui.reset(loop.time())
                     transition = Transition()
+                    loader.reset()
+                    held = held_cue = held_rain = None
                     sample_start = None
                     presented = dropped = 0
                     frame_needs_retry = False
@@ -865,10 +908,12 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
                     dropped += 1
                     frame_needs_retry = True
                 elif kind == INPUT and identity == visibility and not ctl & 256:
-                    was_page = ui.page
+                    was_page,was_mode = ui.page,ui.mode
                     ui.input(ctl & 255,wall,loop.time(),state.step_count)
-                    if was_page!=ui.page:
+                    if was_page!=ui.page or was_mode!=ui.mode:
                         transition=Transition()
+                        loader.reset()
+                        held=held_cue=held_rain=None
                     transition.direction=ui.direction
                     prepared=None
                     next_frame=0
@@ -900,8 +945,10 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
                 mode,page=ui.mode,ui.page
                 if not state.tour:
                     state.select_station(index)
-                state.atlas.select(True,ui,index)
+                state.atlas.select(True,ui,index,orbit=style=='living' and not illustrations)
                 weather = state.live(wall)
+                if state.options.day_replay:
+                    state.journal.update(True,state.station,wall,weather)
                 # Travel only changes the wallpaper clock and forecast. Trip plans,
                 # landscape rotation and California site feeds keep Pacific time.
                 local = wall.astimezone(station_zone(state.station))
@@ -915,13 +962,13 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
                         kind not in ANIMATED or (state.demo is None and MODES[mode] == 'photo')):
                     phase = 0
                 fade=ui.fade(now)
-                tilt=ui.shift if ui.lifted and state.options.tilt and state.demo is None else 0
+                tilt=ui.lens if ui.lifted and state.options.tilt and state.demo is None else 0
                 revealing=ui.lifted and not ui.manual_view
                 layout='full' if revealing else ('idle' if fade==30 else MODES[mode])
                 scene=(today,index,weather,illustrations,minute,layout,state.choice or state.tour or state.sample or state.demo)
                 key=(*scene,phase,style,state.options.seasonal)
                 if page:
-                    key=(page,today,minute,ui.selected,ui.cursor,ui.options.values(),ui.options.favorites,
+                    key=(page,now if ui.reel else None,today,minute,ui.selected,ui.cursor,ui.options.values(),ui.options.favorites,
                          weather,state.station,state.revision,index,ui.activity,ui.row,ui.draft,ui.save_error,
                          ui.section,ui.offset,ui.gallery_mode,ui.toast,int(now*5) if page=='detail' and ui.section==0 else None)
                 if key != last_frame or frame_needs_retry:
@@ -932,16 +979,26 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
                     ferry=coast.ferry(index,wall) if coast else None
                     layers=None
                     if not page and state.demo is None and style=='living' and not illustrations:
-                        layers=atlas.Layers(weather,travel=view) if view else atlas.layers(state,index,wall,weather)
+                        layers=atlas.travel_layers(state,view,wall,weather) if view else atlas.layers(state,index,wall,weather)
+                        hint=state.weather_hint(local,weather) if layout!='photo' else ''
+                        art_time=wall.astimezone(station_zone(layers.weather.station)) if layers.destination else local
+                        orbit=state.atlas.get('orbit',0,wall) if state.options.sky_events else None
+                        layers=replace(layers,hint=hint,wall=art_time,orbit=orbit)
                     elif state.choice and view:
                         layers=atlas.Layers(None,travel=view)
+                    if not page and ui.wipe and state.options.glass:
+                        start,direction=ui.wipe
+                        if 0<=now-start<60:
+                            layers=replace(layers or atlas.Layers(weather),wipe=(now-start,direction))
+                        else:
+                            ui.wipe=None
                     profile = state.sample or DEMO_RAIN.get(state.visual_step)
                     wet = arrivals = None
                     story = None
                     if layers is not None and state.demo is None and state.options.effects:
                         if state.options.weather_story:
                             data=state.recent_outlook(wall) if layers.weather and layers.weather.station==state.station else None
-                            story=front.update(layers.weather,now,local,data)
+                            story=front.update(layers.weather,now,layers.wall or local,data)
                             if story:
                                 layers=replace(layers,story=story)
                         else:
@@ -957,25 +1014,62 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
                     extra=(state.options,tide or 0.,ferry,fade,tilt,layers)
                     exposure = None
                     shown_phase = phase
-                    if page:
-                        frame=panel_frame(ui,wall,weather,index)
-                    elif (prepared is not None and prepared[0] == scene
-                            and abs(prepared[1] - phase) < 1 / max_fps):
-                        shown_phase, frame = prepared[1:3]
-                        exposure = prepared[4]
-                    else:
-                        exposure = rain_field(phase, profile, wet, arrivals) if profile else None
-                        frame = render(*key,*extra,exposure)
-                    if not page and style == 'living' and not illustrations:
-                        # Keep the manual demo's numbered steps and bolt cues exact.
-                        if state.demo is not None:
-                            transition = Transition()
+                    live=not page and style=='living' and not illustrations and state.demo is None
+                    ready=(prepared is not None and prepared[0]==scene and
+                           abs(prepared[1]-phase)<1/max_fps)
+                    waiting=False
+                    if live:
+                        visual=layers.weather
+                        sky_period=lighting(layers.wall or local,visual)[2]
+                        visual_kind=conditions(visual.code,visual.is_day)[1] if visual else 'unknown'
+                        fog_step=round(5*getattr(visual,'fog',0.))
+                        light=(visual_kind,sky_period,fog_step)
+                        ready=(ready and prepared[6] is not None and prepared[6].conditions==light)
+                        if ready:
+                            shown_phase,plane=prepared[1:3]
+                            exposure=prepared[4]
                         else:
-                            visual=layers.weather if layers else weather
-                            sky_period=lighting(local,visual)[2]
-                            visual_kind=conditions(visual.code,visual.is_day)[1] if visual else 'unknown'
-                            fog_step=round(5*getattr(visual,'fog',0.))
-                            frame=transition.show(frame,view or index,(visual_kind,sky_period,fog_step),loop.time())
+                            exposure=rain_field(phase,profile,wet,arrivals) if profile else None
+                            args=(*key,*extra,exposure)
+                            waiting=loader.waiting(transition,view or index,light,now,render,args)
+                            if not waiting:
+                                plane=render(*args,split=True)
+                        if waiting:
+                            # Immediate motion from the last clean landscape. Do
+                            # not send destination cues before the first reveal.
+                            plane=held
+                            art=transition.last
+                            if (plane.kind!=visual_kind or
+                                    getattr(plane.weather,'station',None)!=getattr(visual,'station',None)):
+                                # A destination's station must not replace the outgoing
+                                # shower before any of that landscape has appeared.
+                                exposure=rain_field(phase,*held_rain) if held_rain else None
+                        else:
+                            held=plane
+                        # Only commit the predicted cut when this request
+                        # actually consumes it. Input, tilt and weather changes
+                        # can discard it without advancing the displayed art.
+                        if ready:
+                            frame,transition=prepared[5:7]
+                        else:
+                            if not waiting:
+                                art=transition.show(plane.art,view or index,light,loop.time(),state.options,'photo')
+                            frame=plane.finish(art,shown_phase,exposure)
+                    elif ui.reel:
+                        frame=ui.reel.frame(now,state.options,render)
+                    elif page:
+                        frame=panel_frame(ui,wall,weather,index)
+                    else:
+                        if state.demo is not None and held is not None:
+                            transition=Transition()
+                            held=held_cue=held_rain=None
+                            loader.reset()
+                        if ready:
+                            shown_phase,frame=prepared[1:3]
+                            exposure=prepared[4]
+                        else:
+                            exposure=rain_field(phase,profile,wet,arrivals) if profile else None
+                            frame=render(*key,*extra,exposure)
                     if not page and state.demo is None and state.plan.rule:
                         trip=state.upcoming(wall)
                         if trip and (trip.cue(wall,state.options.lead) or revealing):
@@ -993,29 +1087,52 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
                                          seq, token, 0, len(pixels), 0)
                     await loop.sock_sendall(client, packet + pixels)
                     synced = not page and style == 'living' and not illustrations and (
-                        state.demo is not None or (state.options.effects and (view is not None or state.options.weather_mode != 'Hybrid')))
+                        state.demo is not None or (state.options.effects and not layers.destination and (view is not None or state.options.weather_mode != 'Hybrid')))
                     cue = 'rain' if exposure and kind not in ('rain','storm') else kind
+                    if waiting:
+                        # The outgoing art has no new bolt. Only the refreshed
+                        # screen-space drops may generate sound or lights.
+                        synced=held_sync
+                        cue='rain' if exposure or plane.kind in ('rain','storm') else plane.kind
+                    elif live:
+                        held_sync=synced
+                        held_rain=(profile,wet,dict(arrivals)) if profile and arrivals is not None else None
                     sync.submit(seq, cue if synced else None, shown_phase, exposure if synced else None)
-                    if audible and not page:
+                    if audible and waiting and held_cue is not None:
+                        audio.submit(seq,replace(held_cue,kind=cue,phase=shown_phase,exposure=exposure))
+                    elif audible and not page and not waiting:
                         if state.demo is not None:
                             visual,visual_kind=None,kind
                             sky_period=lighting(local,None,state.visual_step)[2]
                         elif not state.options.effects:
                             visual_kind,visual,exposure='unknown',None,None
-                        audio.submit(seq,soundscape.frame(index,view,visual_kind,sky_period,local,visual,
-                                     shown_phase,exposure,story,state.demo is not None,state.sound_preview))
+                        held_cue=soundscape.frame(index,view,visual_kind,sky_period,local,visual,
+                                                  shown_phase,exposure,story,state.demo is not None,state.sound_preview)
+                        audio.submit(seq,held_cue)
                     last_frame, pending, frame_needs_retry = key, None, False
                     # Overlap rendering with display scanout. Hold only one frame;
                     # never send until requested, or reuse after input or a stall.
                     prepared = None
                     next_frame=loop.time()+1/12 if state.low_power else 0
-                    if not page and not state.low_power and style == 'living' and not illustrations:
+                    if not page and not waiting and not state.low_power and style == 'living' and not illustrations:
                         ahead = phase + (loop.time()-now) + 1 / max_fps
                         if state.demo is not None and ahead >= state.step_seconds:
                             continue
                         upcoming = rain_field(ahead, profile, wet, arrivals) if profile else None
-                        prepared = (scene, ahead, render(*scene, ahead, style, state.options.seasonal,*extra,upcoming),
-                                    (state.revision,tilt,view),upcoming)
+                        if layers and layers.wall:
+                            # Event animation uses real local seconds, including lookahead.
+                            projected=datetime.fromtimestamp(layers.wall.timestamp()+ahead-phase,layers.wall.tzinfo)
+                            future=replace(layers,wall=projected)
+                            extra=(*extra[:-1],future)
+                        following=render(*scene,ahead,style,state.options.seasonal,*extra,upcoming,split=live)
+                        screened=predicted=None
+                        if live:
+                            # Transition.show never writes to its source images.
+                            # Keep the pre-HUD art and one complete native frame.
+                            predicted=copy(transition)
+                            art=predicted.show(following.art,view or index,light,ahead,state.options,'photo')
+                            screened=following.finish(art,ahead,upcoming)
+                        prepared=(scene,ahead,following,(state.revision,tilt,view),upcoming,screened,predicted)
     finally:
         audio.stop()
         tasks = [t for t in (recv, update, lights, sensor) if t is not None]
@@ -1023,6 +1140,7 @@ async def window_loop(bus, client, remote, state, changed, illustrations=False, 
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await audio.close()
+        await loader.close()
 
 
 async def prepare_sky():
@@ -1097,11 +1215,16 @@ def main():
         gallery.render(0,(),NAMES)
         for scene,step in ((5,5),(0,6),(4,4),(8,0),(1,2)):
             render(EPOCH,scene,None,minute=datetime(2026,12,21,12).time(),demo=step,phase=1.67)
-        for v in travel.collection('World',None):
-            travel.thumbnail(v)
+        destinations=0
+        for book in TRAVEL_COLLECTIONS:
+            for v in travel.collection(book,None):
+                travel.thumbnail(v)
+                render(EPOCH,0,None,minute=datetime(2026,12,21,22).time(),
+                       layers=atlas.Layers(None,travel=v),tilt=(-22,14),phase=5.)
+                destinations+=1
         for i in range(len(ORIGINAL_SCENES)):
             photo_scene(i)
-        print(f'Ready: {len(SCENES)} California scenes, {len(travel.WORLD)} World scenes, {recordings} sound files, weather, gallery and photos verified offline.')
+        print(f'Ready: {len(SCENES)} California scenes, {destinations} extra destinations, {recordings} sound files, weather, gallery and photos verified offline.')
         return
     if args.preview:
         today = datetime.now(SF).date()

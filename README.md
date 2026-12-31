@@ -6,7 +6,7 @@ A living wallpaper for the **400 × 240 monochrome display on Lapis**. Watch rai
 
 [Install on Lapis](#install-on-lapis) · [Screenshots](#screenshots) · [Controls](#controls) · [Weather Atlas](#weather-atlas) · [Update or uninstall](#update-or-uninstall)
 
-- **20 animated California landscapes** with a gallery, favorites, automatic rotation and two-axis tilt.
+- **74 animated landscapes** across California, California+, India and World, plus optional Local art. Browse the gallery, save California favorites or let weather and daylight guide the rotation.
 - **Six-hour and seven-day forecasts**, NWS alerts, a radar loop, observed tides, air quality and a planetarium.
 - **No account or API key required.** Starts with San Francisco weather. IP-based location is optional and off by default.
 
@@ -58,7 +58,7 @@ These are frames from the app renderer, enlarged 2× with the system toolbar cro
 | **Weather Atlas** | **Planets & Moon** |
 | ![The eight Weather Atlas sections](docs/images/atlas.png) | ![Planet bearings, moonrise, moonset and meteor calendar](docs/images/planetarium.png) |
 
-## All 20 scenes
+## The original California collection
 
 The default rotation changes at Pacific midnight, in this order:
 
@@ -75,6 +75,7 @@ Press Back once to switch away. The wallpaper leaves the system toolbar free.
 | On the wallpaper | Action |
 | --- | --- |
 | A, or swipe left/right | Browse the next/previous scene until the next rotation |
+| Hold A while swiping left/right, then release | Wipe the weather glass without browsing. Moisture returns gradually. |
 | Hold the fingerprint sensor | Return to the scheduled scene |
 | Hold A for at least 0.65 seconds, then release | Open the landscape gallery |
 | Swipe up/down | Cycle clock + weather, weather only, or artwork only |
@@ -88,12 +89,15 @@ are saved immediately, even if you cancel. You can also tap the wallpaper and
 swipe up from any forecast page to open the gallery.
 
 Swipe **down** in the gallery to preview another collection, then press **A**
-to apply it. **California** is the default and keeps its own favorites. **World**
-rotates Brooklyn Bridge, Tower Bridge, Marine Drive, the Sabarmati Riverfront,
-Mount Fuji and Tokyo. It needs no location lookup. The artwork does not change
-your clock or request weather for a tourist landmark. World uses your usual
-Auto IP, Redwood City or SF reading; California-only Landscape and Hybrid modes
-use SF while World is active.
+to apply it. **California** is the default and keeps its own favorites.
+
+- **World:** Brooklyn Bridge, Tower Bridge, Marine Drive, Sabarmati Riverfront, Mount Fuji, Tokyo, the Swiss Alps, Paris’s Eiffel Tower, Venice canals, Sydney Harbour, Iceland’s northern lights, Dubai, Central Park, Big Ben, Kyoto, Santorini, Singapore’s Marina Bay, Norwegian fjords, Hong Kong Harbour, Canadian Rockies, Amsterdam and the Maldives.
+- **India:** Gateway of India, Statue of Unity, Ahmedabad Old City, Taj Mahal, Udaipur Lake Palace, the Rann of Kutch, Golden Temple, Varanasi Ghats, Hawa Mahal, Kerala Backwaters, Goa Beaches, Dal Lake, Mumbai Sea Link, Vidhana Soudha, Somnath Temple and Gir National Park.
+- **California+:** Joshua Tree, Death Valley, Mount Shasta, Half Moon Bay, Mendocino, Sequoia National Park, Lake Shasta, San Diego, Griffith Observatory, Malibu, Redwood National Park, Carmel-by-the-Sea, San Jose, Oakland Skyline, Berkeley Hills and Mammoth Lakes.
+
+By default these illustrations use the usual Auto IP, Redwood City or SF reading; Landscape and Hybrid use SF outside the original California collection. **Destination weather** (page 12, off by default) instead requests Open-Meteo conditions for the fixed landmark being displayed, not for thumbnails. It requires no device location. Landscape lighting, weather and the time by the pin follow the destination. The upper clock and forecast, LED weather source and quiet hours stay local. A label of **Home sky** means the destination feed is pending, missing or stale and the illustration is using the usual weather source. Switching away discards the active weather transition, not your California favorites. Generated Local scenes never request another location.
+
+Watch for monsoon spray on Marine Drive, January kites over the Sabarmati, snow and blossom on Fuji, Venetian high water, morning mist at the Taj Mahal, reflections at Udaipur, dust in Dubai or drifting needles in the Sierra. These are weather- and calendar-driven illustrations, not measured tide levels in Venice, aurora alerts or live sightings.
 
 **Local** is opt-in under Settings → Landscapes → Wallpaper collection. With
 Auto IP enabled, it uses the existing network estimate outside the Bay Area to
@@ -157,9 +161,10 @@ are visual, while the wallpaper is on screen, not background alarms.
 wallpaper. After 30 seconds only the scene counter and progress bar fade away.
 The clock, date, weather and location stay visible. Lift or tilt to reveal the counter and next
 planned departure. Tilt about 5° from rest to start moving the view. Tilt sideways,
-forward/back or diagonally: the foreground moves up to 22 pixels horizontally
-and 14 vertically in each direction. The distant sky moves less, while the
-clock and weather stay fixed. Return to within 3° of the starting
+forward/back or diagonally: the main camera moves up to 28 pixels horizontally
+and 19 vertically in each direction. A damped spring eases the camera to rest.
+Tilting up reveals more sky, while tilting down reveals more foreground.
+Rain and snow move by depth, but impacts, the clock and weather stay fixed. Return to within 3° of the starting
 angle to fade the extra details again. A light tap still opens
 the forecast. Under Settings → Motion & trips (page 5), turn off Lift to reveal
 to keep all details visible, disable tilt or departure LEDs, or choose a 15-, 30-,
@@ -238,13 +243,23 @@ volume on upgrade (20% on a new installation). Neither changes system volume.
   the wallpaper keeps running. The original photo and illustration modes stay silent.
 
 **Settings:** tap the wallpaper, then press A. Swipe up/down to select across
-nine sections; A or horizontal swipes change a value. Tap to close. Settings
+twelve sections; A or horizontal swipes change a value. Tap to close. Settings
 save at ~/.config/bay-area-weather/settings.json. Old hourly, mountain, dimming
 and seasonal choices are preserved.
 
 - Rotation: daily, hourly, 15 or 5 minutes. Shuffle deals each scene once per
   cycle. Favorites only requires at least one favorite. The default is the
   original ordered daily rotation. A manual override resets at the next boundary.
+- **Living scenes (page 10):**
+  - **Smart rotation** (off by default) favors foggy bridges, city streets in rain, coastal sunsets, mountain nights and other matches at the selected rotation interval. It uses the current reading, not a weather preview. A manual choice still lasts until the next boundary. Shuffle applies within a matching shortlist; scenes can repeat before the whole collection has appeared. If no suitable favorite or forecast is available, normal scheduling applies.
+  - **Weather hints** adds one short line only for a useful forecast: approaching rain or snow, an easing shower, clearing, gusts, a temperature swing, a dry spell after rain, or an imminent sunrise or sunset. Rain and snow get a countdown for the next two hours (“Rain in 20 min”, “Rain in 1 hr 30 min”), then a local time (“Rain at 9 PM”) up to 12 hours ahead. Five-minute estimates refer to the start of a 15-minute Open-Meteo forecast window, not radar detections. “Within” refers to a window already in progress. Hourly-only forecasts use whole hours or a clock time, never a minute countdown.
+  - **Rare moments** enables occasional illustrated wildlife, flights, sailings, shooting stars, waterfall rainbows and holiday fireworks. These do not indicate real sightings or trigger new audio or LED cues.
+  - **Seasonal scenery** changes vegetation, hills, vineyards, beaches and waterfall spray on the original California plates. Landscape memory incorporates recent modeled rain when available. Holiday decorations have their own switch.
+- **Depth & sky (page 11):** turn Panoramic tilt, Water motion, Cloud depth and Sky events on or off separately. Panoramic tilt builds on Tilt parallax and Lift to reveal. Look to either side of the Golden Gate for Marin’s tunnel road or the skyline beyond Alcatraz. Each side has its own drawing, with bridge approaches, roads, ridges and vineyard rows continuing past the original frame. Clouds move across the whole view while the clock stays put. Turn Panoramic tilt off for the original short travel.
+- **Lens & replay (page 12):** switch cinematic transitions, glass, weather typography, destination weather and daily replay independently. From the first setting swipe up once to wrap to Daily replay. Both replay and destination weather are opt-in.
+  - **Daily replay:** press A to start collecting current reports. After two distinct reports (normally about ten minutes), physically click the sensor on that row to watch a silent 36-second replay on the chosen landscape. Tap to exit. Playback never drives the LEDs or changes the forecast. The first and last report times show the coverage. Sky motion is interpolated between readings. Long gaps are cut, not filled with invented reports. This is a reconstruction from the clock station’s current-condition feed, not a camera recording, forecast scrubber or log of destination visits. Only the current local day and station are retained in RAM. Switching stations, disabling replay or restarting erases the readings; no backfill or file is created.
+  - **Weather glass:** lean the device to deflect sliding drops. Hold A, swipe the fingerprint sensor sideways and release A to clear beads, mist and frost. This does not remove landscape rain or change its LEDs. **Weather typography** adds small shadows, moonlit edges, snow and drips around the clock and temperature without moving the lettering.
+- In the original California collection, heavy rain runs down glass and spills from gutters, puddles reflect moving lights and slowly dry, wind bends foliage, and snow collects on branches, roofs and bridge cables. Look for cold-morning breath, smoke, hot-road shimmer and headlights in fog. Streets follow weekday and weekend routines; rain brings out umbrellas. These are illustrations, not traffic reports or measured snow depths.
 - Landscapes (page 7): choose
   a collection, or toggle Moving shadows, Layered fog and Weather transitions.
 - Living weather (page 6): Weather source cycles through Home, Landscape, Hybrid, Redwood City
@@ -292,7 +307,12 @@ and seasonal choices are preserved.
 
 ## Motion and light
 
-Scene changes slide; live weather transitions dissolve. Wind affects clouds,
+Scene changes can follow a passing train, a flock, the ocean, rain, fog or clouds.
+A swipe starts moving the current landscape while a worker prepares the next one.
+Swiping again changes the destination without queuing intermediate scenes.
+The scenery moves beneath the clock, glass and falling rain, before the final
+one-bit screen is applied. Turning off Cinematic transitions restores the short
+slide. Live weather transitions dissolve. Wind affects clouds,
 rain, whitecaps and tree crowns. Live rain uses modeled precipitation in mm/h
 and the east-west wind component, with smooth changes between forecast updates.
 Gusts, bursts, individual drops and splashes are illustrative. The same landing
@@ -313,7 +333,7 @@ A near-term rain forecast can thicken the clouds without changing the current
 conditions. When reports change, rain builds over about 12 seconds or tapers
 into drizzle, then the clouds break. Watch for a faint monochrome arc after a
 low-sun shower. The forecast and temperature never come from the animation.
-Fog moves at different speeds around ridges, bridge decks and street traffic.
+Cloud banks evolve at different altitudes, filtering the moon and projecting light through gaps. Fog moves at different speeds around ridges, bridge decks and street traffic. On exposed coasts, swells advance toward the beach, steepen and leave streaks of foam. Reef spray follows the incoming crest. Fresh buoy readings guide the period, direction and strength where available; elsewhere the motion is illustrative. The sheltered Bay retains smaller ripples and ferry wakes. Watch for rain rings, calm-water reflections and mist below the falls. These are visual approximations, not a surf or navigation forecast.
 Daylight shifts across facades, roads and forest clearings; after dark, watch
 for changing window lights, aircraft and moonlight on the water.
 
@@ -326,7 +346,7 @@ illustrations, not wildlife sightings or live traffic reports.
 
 The night sky uses a local astronomical approximation for stars, lunar visibility
 and phase, meteor shower seasons and visible eclipses. The sky is compressed to
-fit the artwork. Meteor streaks are illustrative, not individual predictions.
+fit the artwork. Meteor streaks are illustrative, not individual predictions. Sky events add glints at planetary conjunctions, a Milky Way band gated by darkness and moonlight, longer trails at meteor peaks, enlarged near-perigee moons, eclipse shading and twilight passes of the ISS using public [CelesTrak](https://celestrak.org/NORAD/elements/) station elements. Only the fixed catalog identifier or stations group is requested, never observer coordinates. Passes are approximate, not an observing schedule. Missing or stale orbital data suppresses the ISS while the rest of the sky works offline.
 
 | Current weather | Light strip |
 | --- | --- |
@@ -372,10 +392,8 @@ Field notes use [USGS Water Data](https://waterdata.usgs.gov/) provisional
 stage/flow, [NRCS Fallen Leaf](https://wcc.sc.egov.usda.gov/) and
 [CDEC Gin Flat](https://cdec.water.ca.gov/) snow depth where available. A rim
 station is not a valley measurement. Rain, ground wetness, frost, new snow,
-melting, dew and fallen leaves are modeled or illustrated. The seven-day
-history and observations are cached in ~/.cache/bay-area-weather/terrain/.
-Sky scores and air trends reuse hourly weather and CAMS forecasts. Astronomy
-runs offline. The California sites use fixed public coordinates; no account or GPS needed.
+melting, dew and fallen leaves are modeled or illustrated. Up to 28 days of hourly weather at the fixed California sites feed slow green-up, dry hills, shaded puddles, accumulated wind debris, snowmelt and runoff. Field notes retains the seven-bin rain chart. Shoreline stains use recent valid observed high water, not future tides. Site history and observations are cached in ~/.cache/bay-area-weather/terrain/.
+Sky scores and air trends reuse hourly weather and CAMS forecasts. Apart from ISS orbital elements, astronomy runs offline. The California sites use fixed public coordinates; no account or GPS needed.
 
 Bay Bridge and
 Alcatraz ferries animate for five minutes after selected scheduled departures,

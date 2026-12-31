@@ -40,7 +40,7 @@ class Preferences(unittest.TestCase):
             p=Path(folder)/'audio.json'
             p.write_text('{"sound":"true","volume":0,"quiet":0,"sound_mode":[],"interval":60}')
             o=Options.load(p)
-            self.assertEqual(o.values()[28:],(False,20,20,True,'Nature',True,True,True,False))
+            self.assertEqual(o.values()[28:37],(False,20,20,True,'Nature',True,True,True,False))
             o.toggle(28);o.toggle(29);o.toggle(30);o.toggle(32)
             o.save(p)
             self.assertEqual(o,Options.load(p))
@@ -51,7 +51,7 @@ class Preferences(unittest.TestCase):
             self.assertEqual(o.wallpaper_volume,0)
             self.assertEqual(o.weather_volume,25)
             p.write_text('{"sound_mode":"Rain only"}')
-            self.assertEqual(Options.load(p).values()[33:],SOUND_PRESETS['Rain only'])
+            self.assertEqual(Options.load(p).values()[33:37],SOUND_PRESETS['Rain only'])
 
     def test_independent_volume_migration(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -87,7 +87,7 @@ class Preferences(unittest.TestCase):
         o=sound()
         for _ in range(4):
             o.toggle(32)
-            self.assertEqual(o.values()[33:],SOUND_PRESETS[o.sound_mode])
+            self.assertEqual(o.values()[33:37],SOUND_PRESETS[o.sound_mode])
             if o.sound_mode=='Rain only':
                 p=sc.mix(replace(BASE,kind='storm',rate=5),o)
                 self.assertEqual((p['wind'],p['storm'],p['levels'],p['calls']),(0,False,{},{}))

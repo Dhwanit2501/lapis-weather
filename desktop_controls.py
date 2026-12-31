@@ -23,6 +23,7 @@ class Controls:
         self.last_touch=now
         self.pressed=None
         self.tick=self.override=None
+        self.smart_key=self.smart_pick=None
         self.direction=1
         self.activity=0
         self.section=self.offset=0
@@ -30,7 +31,7 @@ class Controls:
         self.row=0
         self.save_error=False
         self.ready=self.lifted=False
-        self.shift=(0,0)
+        self.shift=self.lens=(0,0)
         self.put_down=None
         self.manual_view=False
         self.gallery_mode='California'
@@ -39,6 +40,8 @@ class Controls:
         self.tap_due=None
         self.toast=None
         self.toast_end=0.
+        self.wipe=self.reel=None
+        self.swiped=False
 
     def notice(self,message,now):
         self.toast,self.toast_end=message,now+1.5
@@ -73,6 +76,22 @@ class Controls:
         if tick!=self.tick or deck!=self.deck:
             self.tick,self.override=tick,None
             self.deck=deck
+        if self.count==20 and self.options.smart_rotation:
+            o=self.options
+            location=self.state.station if o.weather_mode=='Auto IP' else None
+            key=(tick,deck,o.interval,o.weather_mode,location,o.favorites_only,o.favorites,o.shuffle)
+            # Lock to one decision per interval. In Landscape mode a selection
+            # changes the station; reacting again would cause a feedback loop.
+            if key!=self.smart_key:
+                weather=self.state.live(wall)
+                if weather:
+                    from scene_choice import choose
+                    self.smart_pick=choose(o,deck,weather,wall,tick,base,self.smart_pick)
+                    self.smart_key=key
+            if self.smart_key==key:
+                base=self.smart_pick
+        else:
+            self.smart_key=self.smart_pick=None
         pos=base if self.override is None else self.override
         self.view=deck[pos] if deck else None
         return pos
@@ -97,6 +116,8 @@ class Controls:
     def reset(self,now):
         self.tap_due=self.toast=None
         self.page=self.pressed=None
+        self.reel=self.wipe=None
+        self.swiped=False
         self.last_touch=now
 
     def motion(self,active,shift,now):
@@ -106,11 +127,14 @@ class Controls:
         if self.lifted and not active:
             self.put_down=now
         self.lifted=active
-        self.shift=tuple(round(v) for v in shift) if active and self.options.tilt else (0,0)
+        # Retain the sensor's tenths for long panoramic travel. Rounding here
+        # would turn the outermost part of the pan into seven-pixel steps.
+        self.lens=tuple(shift) if active and self.options.tilt else (0,0)
+        self.shift=tuple(round(v) for v in self.lens)
 
     def stop_motion(self,now):
         self.ready=self.lifted=False
-        self.shift=(0,0)
+        self.shift=self.lens=(0,0)
         self.put_down=None
         self.last_touch=now
 
@@ -129,9 +153,24 @@ class Controls:
         state=self.state
         showing=self.schedule(wall)
         if code==1:
+            self.swiped=False
             self.pressed=now
             return
         if code==3:
+            return
+        if self.page=='replay':
+            if code in (2,4,9,10):
+                self.reset(now)
+            return
+        if self.swiped and code==2:
+            self.swiped=False
+            self.pressed=None
+            return
+        if (self.pressed is not None and code in (7,8) and not self.page and self.count==20
+                and self.options.glass and (self.options.effects or state.demo is not None)):
+            self.wipe=(now,1 if code==8 else -1)
+            self.swiped=True
+            self.last_touch=now
             return
         held=code==2 and self.pressed is not None and now-self.pressed>=.65
         self.pressed=None
@@ -247,8 +286,19 @@ class Controls:
                 self.page=pages[(cur+(1 if code==7 else -1))%len(pages)]
         elif self.page=='settings':
             if held and self.count==20:
-                self.selected=28 if self.selected<28 else 0
-            elif code==4 and self.selected>=28 and self.count==20:
+                self.selected=0 if 28<=self.selected<37 else 28
+            elif code==4 and SETTINGS[self.selected][0]=='day_replay' and self.count==20:
+                if not self.options.day_replay:
+                    self.notice('Enable Daily replay first',now)
+                else:
+                    state.record(wall)
+                    self.reel=state.journal.start(now,0 if self.view else showing,self.view)
+                    if not self.reel:
+                        self.notice('Waiting for two readings',now)
+                    else:
+                        self.page='replay'
+                        self.toast=None
+            elif code==4 and 28<=self.selected<37 and self.count==20:
                 reason=blocked(self.options,wall.astimezone(station_zone(state.station)).hour,state.low_power)
                 if reason:
                     self.notice('Enable sound first' if reason=='Sound off' else reason,now)
@@ -263,15 +313,17 @@ class Controls:
                 self.options.toggle(self.selected,-1 if code==8 else 1)
                 self.save()
                 key=SETTINGS[self.selected][0]
-                if self.selected>=28:
+                if 28<=self.selected<37:
                     self.toast=None
-                    state.revision+=1
-                if key in ('interval','favorites_only','shuffle','collection'):
+                if key in ('interval','favorites_only','shuffle','collection','smart_rotation'):
                     self.override=None
-                    state.revision+=1
+                state.revision+=1
+                if key=='day_replay':
+                    self.toast=None
+                    state.record(wall)
                 if key=='weather_mode':
                     state.locator.reset()
-                    state.select_station(showing)
+                    state.select_station(0 if self.view else showing)
                 if key in ('weather_mode','mountain'):
                     state.refresh.set()
                     state.extras_refresh.set()

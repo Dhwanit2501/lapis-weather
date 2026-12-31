@@ -96,8 +96,13 @@ def _days(daily, zone=SF):
                       rise, _local(_row(daily, i, 'sunset'), zone))
 
 
+# Include the current slot, two hours ahead and enough margin for a
+# quarter-hour boundary and a refresh delayed by up to 30 minutes.
+_FORECAST_SLOTS = 13
+
+
 def _periods(series):
-    for i in range(8):
+    for i in range(_FORECAST_SLOTS):
         end = _local(_row(series, i, 'time'))
         amount = _row(series, i, 'precipitation')
         snow = _row(series, i, 'snowfall')
@@ -160,7 +165,7 @@ def fetch(station=0):
     forecast = dict(query, current='uv_index', temperature_unit='fahrenheit', forecast_days=7,
                     daily='weather_code,temperature_2m_max,temperature_2m_min,'
                           'precipitation_probability_max,sunrise,sunset',
-                    minutely_15='precipitation,snowfall', forecast_minutely_15=8)
+                    minutely_15='precipitation,snowfall', forecast_minutely_15=_FORECAST_SLOTS)
     urls = ('https://api.open-meteo.com/v1/forecast?' + urlencode(forecast),
             'https://air-quality-api.open-meteo.com/v1/air-quality?' + urlencode(dict(query, current='us_aqi')),
             f'https://api.weather.gov/alerts/active?point={lat},{lon}')

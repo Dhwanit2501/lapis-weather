@@ -127,22 +127,30 @@ def _value(key, value):
 
 @lru_cache(maxsize=12)
 def _settings_page(values, selected, stars):
-    # Keep both volume controls together. The final page fits the preset
-    # and four component switches in five compact rows above the toolbar.
-    group=min(selected//4,8)
-    compact=group==8
-    title=('Settings','Playback','Scene details','Light & power','Motion & trips','Living weather','Landscapes','Sound','Sound details')[group]
+    # Keep the old setting IDs and allow five-row pages without reindexing.
+    starts=(*range(0,33,4),37,41,45,len(SETTINGS))
+    group=next(i for i,end in enumerate(starts[1:]) if selected<end)
+    start=starts[group]
+    rows=starts[group+1]-start
+    compact=rows==5
+    title=('Settings','Playback','Scene details','Light & power','Motion & trips',
+           'Living weather','Landscapes','Sound','Sound details','Living scenes',
+           'Depth & sky','Lens & replay')[group]
     layer, d = _page(title, 'Change')
     for y, knob in ((20, 23), (28, 31), (36, 25)):
         d.line((16, y, 36, y), fill=255, width=2)
         d.ellipse((knob-3, y-3, knob+3, y+3), fill=255)
-    label(d, (382, 28), f'{group+1} / 9', 16, 610, 'rm')
-    hint='Click: Sound demo' if group>=7 else ('Hold A: Sound' if group==0 else '↑ ↓ Select   ‹ › Edit')
+    label(d, (382, 28), f'{group+1} / {len(starts)-1}', 16, 610, 'rm')
+    hint='Click: Sound demo' if group in (7,8) else ('Hold A: Sound' if group==0 else '↑ ↓ Select   ‹ › Edit')
+    if group==11:
+        hint=('Click: Play today' if values[-1] else 'Opt in · RAM only') if selected==49 else (
+            'A + swipe: Wipe' if selected==46 else '↑ ↓ Select   ‹ › Edit')
     label(d,(210,198),hint,14,600,'mm')
-    for i in range(group*4,group*4+(5 if compact else 4)):
+    for row in range(rows):
+        i=start+row
         key,name=SETTINGS[i]
         value=values[i]
-        y=61+(i-32)*26 if compact else 65+(i%4)*32
+        y=61+row*26 if compact else 65+row*32
         half=12 if compact else 14
         ink = 0 if i == selected else 255
         if i == selected:
@@ -152,8 +160,8 @@ def _settings_page(values, selected, stars):
         if key=='sound_mode' and values[33:37]!=SOUND_PRESETS[value]:
             text='Custom · '+value
         if key=='quiet' and value:
-            start,end=values[12:14]
-            text=(f'{start:02}:00 – {end:02}:00' if start!=end else 'Off · same hours')
+            bed,end=values[12:14]
+            text=(f'{bed:02}:00 – {end:02}:00' if bed!=end else 'Off · same hours')
         if key in VOLUMES:
             d.rounded_rectangle((221,y-3,319,y+3),3,outline=ink)
             if value:

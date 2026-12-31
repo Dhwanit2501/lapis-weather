@@ -297,27 +297,10 @@ def _plate(index,night,storm):
     return plate
 
 
-def _breaker(d,x,y,phase,h):
-    u=phase%1
-    r=round(5+13*u)
-    d.line((x-r,y+1,x+r,y+1),K)
-    d.line((x-r-3,y,x+r+3,y),W)
-    d.line((x-r+3,y+2,x+r//2,y+2),W)
-    if u<.61:
-        z=round(h*sin(u*pi/.61)**2)
-        d.polygon([(x-6,y),(x-2,y-z//3),(x-4,y-z),(x,y-z//2),
-                   (x+2,y-z),(x+2,y-z//2),(x+8,y-z//2),(x+5,y-1),(x+9,y)],W)
-    if .19<u<.72:
-        for i in range(10):
-            age=(u-.12)*1.8
-            d.point((x+round((i*3-9)*age),y-round(h*(1+i%4*.18)*4*age*(1-age))),W)
-
-
 def pacific(index,t,night,storm,traffic=True):
     """Luminance and binary coverage; the compositor supplies sky and sea."""
     plate=_plate(index,night,storm).copy()
     d=ImageDraw.Draw(plate)
-    wave=t*(.56 if storm else .32)
     if index==12:
         # Highway One: windows flash as traffic rounds the bend.
         for j in range(3 if traffic else 0):
@@ -330,12 +313,8 @@ def pacific(index,t,night,storm,traffic=True):
                 if night or storm:
                     dx=-1 if j==1 else 1
                     d.line((x+5*dx,81,x+10*dx,81),W,2)
-        reefs=[(143,169),(234,151),(255,174)]
     else:
         wind=round((1.5 if storm else .7)*(sin(t*2.1)+.6*sin(t*3.6)))
         leaf=_crown(night or storm,wind)
         plate.paste(leaf,(133,42),leaf)
-        reefs=[(85,151),(307,170),(355,162)]
-    for i,(x,y) in enumerate(reefs):
-        _breaker(d,x,y,wave*(1+i*.12)+i*.34,(12 if storm else 6)+i*2)
     return plate.split()

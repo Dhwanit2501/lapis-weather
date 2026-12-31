@@ -9,7 +9,7 @@ import time
 
 from PIL import Image, ImageDraw
 
-from california import SF, LOCATIONS, REDWOOD, fetch_landscapes, landscape_station
+from california import SF, LOCATIONS, REDWOOD, TRAVEL_COLLECTIONS, fetch_landscapes, landscape_station
 from wallpaper import SIZE, font, label
 
 LOG = logging.getLogger('bay-weather')
@@ -20,7 +20,8 @@ COAST = (0,3,4,6,12,14,16,17,19)
 # Refresh time and absolute cache cutoff. Individual upstream readings have
 # their own observation age checks, independent of the time a fetch finished.
 LIMITS = {'radar':(300,900), 'local':(600,5400), 'metar':(600,5400),
-          'marine':(300,1800), 'terrain':(900,3600)}
+          'marine':(300,1800), 'terrain':(900,3600),
+          'landmark':(600,5400), 'orbit':(14400,86400)}
 
 
 def target(index, page, offset=0):
@@ -35,7 +36,7 @@ def target(index, page, offset=0):
 def stations(options,index):
     """Return the station of the displayed reading and of the illustrated sky."""
     site=landscape_station(index)
-    if options.collection=='World' and options.weather_mode!='Redwood City':
+    if options.collection in TRAVEL_COLLECTIONS and options.weather_mode!='Redwood City':
         return 0,0
     if options.weather_mode=='Redwood City':
         return REDWOOD,REDWOOD
@@ -54,6 +55,12 @@ class Layers:
     haze: float = 0.
     story: object = None
     travel: object = None
+    hint: str = ''
+    wall: datetime | None = None
+    destination: bool = False
+    orbit: object = None
+    wipe: tuple | None = None
+    hud_time: datetime | None = None
 
 
 class Atlas:
@@ -70,12 +77,17 @@ class Atlas:
             return item
         return None
 
-    def select(self,visible,ui,index):
+    def select(self,visible,ui,index,*,orbit=False):
         o=ui.options
         page=PAGES[ui.section] if ui.page=='detail' else ui.page
         away=bool(getattr(ui,'view',None))
+        landmark=None
+        if away and o.destination and o.collection in TRAVEL_COLLECTIONS and not page:
+            from destinations import SITES
+            if ui.view.key in SITES:
+                landmark=ui.view.key
         focus=(index,page,ui.offset,'Home' if away else o.weather_mode,o.observed,o.memory,o.effects and not away,
-               ui.state.demo is not None) if visible else None
+               ui.state.demo is not None,landmark,orbit and o.sky_events and not page) if visible else None
         if focus!=self.focus:
             self.focus=focus
             self.wake.set()
@@ -83,10 +95,14 @@ class Atlas:
     def wanted(self):
         if self.focus is None:
             return ()
-        index,page,offset,mode,observed,memory,effects,demo=self.focus
+        index,page,offset,mode,observed,memory,effects,demo,landmark,orbit=self.focus
         if demo:
             return ()
         jobs=[]
+        if landmark:
+            jobs.append(('landmark',landmark))
+        if orbit:
+            jobs.append(('orbit',0))
         if page in ('radar','marine','terrain','local'):
             jobs.append((page,target(index,page,offset)))
         if mode in ('Landscape','Hybrid'):
@@ -102,6 +118,12 @@ class Atlas:
     @staticmethod
     def fetch(source,index):
         when=datetime.now(SF)
+        if source=='landmark':
+            from destinations import fetch
+            return fetch(index)
+        if source=='orbit':
+            import sky_events
+            return sky_events.fetch()
         if source=='local':
             return fetch_landscapes()
         if source=='metar':
@@ -131,11 +153,11 @@ class Atlas:
                 self.errors.discard(key)
                 self.due[key]=loop.time()+LIMITS[source][0]
                 note=f'{len(result)} locations' if isinstance(result,dict) else 'updated'
-                LOG.info('Atlas %s/%d: %s',source,index,note)
+                LOG.info('Atlas %s/%s: %s',source,'art' if source=='landmark' else index,note)
             except Exception as exc:
-                LOG.warning('Atlas %s/%d unavailable: %s',source,index,exc)
+                LOG.warning('Atlas %s/%s unavailable: %s',source,'art' if source=='landmark' else index,type(exc).__name__)
                 self.errors.add(key)
-                self.due[key]=loop.time()+90
+                self.due[key]=loop.time()+(1800 if source=='orbit' else 90)
             finally:
                 jobs.pop(source,None)
                 state.revision+=1
@@ -284,6 +306,18 @@ def detail(ui,wall,index):
         layer=sky_outlook.render(state.sky_data(state.station,wall),wall,
                                  LOCATIONS[state.station][0],page)
     return footer(layer,section,golden)
+
+
+def travel_layers(state,view,when,weather):
+    # Only fixed art keys are allowed in this cache, never Auto IP seeds.
+    if state.options.destination and state.options.collection in TRAVEL_COLLECTIONS:
+        from destinations import SITES, station
+        if view.key in SITES:
+            local=state.atlas.get('landmark',view.key,when)
+            if (local and local.station==station(view.key) and
+                    0<=when.timestamp()-local.fetched.timestamp()<5400):
+                return Layers(local,travel=view,destination=True)
+    return Layers(weather,travel=view)
 
 
 def layers(state,index,when,weather):

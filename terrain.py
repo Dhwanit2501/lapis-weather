@@ -27,6 +27,7 @@ from wallpaper import SIZE, label
 CACHE = Path.home()/'.cache'/'bay-area-weather'/'terrain'
 _LOG = logging.getLogger(__name__)
 _HOUR = 3600
+_HISTORY_HOURS = 28 * 24  # Replayed from a single fixed-site model response.
 _PST = timezone(timedelta(hours=-8))  # Both snow archives use standard time.
 _GAUGES = {10: ('USGS-10337000', '00065', 'ft', -10, 20),  # Tahoe City
            11: ('USGS-11264500', '00060', 'ft^3/s', 0, 100000)}  # Happy Isles
@@ -48,14 +49,20 @@ class Terrain:
     fresh: float = 0.  # snowfall in the last 24h
     depth: float = 0.  # ground cover at the landscape (not the high country)
     wet: float = 0.  # exposed surfaces
-    soil: float = 0.  # shaded earth and the weekly flush of grass
+    soil: float = 0.  # sustained root moisture; grass greens after a delay
     drip: float = 0.
     frost: float = 0.
     melt: float = 0.
     snow: Reading | None = None  # nearby measured depth
     gauge: Reading | None = None
-    litter: float = 0.  # recent overnight gusts; visual cue, not a leaf count
+    litter: float = 0.  # deposited by gusts; visual cue, not a leaf count
     dew: float = 0.
+    dry: float = 0.  # straw on hills after sustained dry weather
+    shade: float = 0.  # puddles in sheltered hollows
+    runoff: float = 0.  # regional cue from rain and snowmelt, not discharge
+    rain_complete: tuple = ()  # full coverage of each of the seven rain bins
+    snow_complete: bool = True
+    depth_known: bool = True
 
 
 def _unit(v):
@@ -63,6 +70,8 @@ def _unit(v):
 
 
 def _number(value, low, high):
+    if isinstance(value, bool):
+        return None
     try:
         n = float(value)
         if low <= n <= high:
@@ -121,7 +130,7 @@ def _history(body, now, cutoff=None):
     h = body['hourly']
     rows = {}
     for i, stamp in enumerate(h['time']):
-        if (not isinstance(stamp, (int, float)) or not 0 <= now-stamp < 168*_HOUR
+        if (not isinstance(stamp, (int, float)) or not 0 <= now-stamp < _HISTORY_HOURS*_HOUR
                 or (cutoff is not None and stamp > cutoff)):
             continue
         def field(key, low, high):
@@ -130,44 +139,61 @@ def _history(body, now, cutoff=None):
         temp = field('temperature_2m', -70, 65)
         if temp is not None:
             rain, showers = field('rain', 0, 500), field('showers', 0, 500)
-            rows[stamp] = (temp, None if rain is None else rain+(showers or 0),
-                           field('snowfall', 0, 200) or 0, field('snow_depth', 0, 20),
-                           field('wind_gusts_10m', 0, 400),field('dew_point_2m',-90,50))
+            # Some models report rain alone. A gap in an explicitly supplied
+            # showers series, however, is not evidence of a dry hour.
+            liquid = None
+            if rain is not None and (showers is not None or 'showers' not in h):
+                liquid = rain+(showers or 0)
+            rows[stamp] = (temp, liquid, field('snowfall', 0, 200),
+                           field('snow_depth', 0, 20), field('wind_gusts_10m', 0, 400),
+                           field('dew_point_2m', -90, 50))
     if not rows or now-max(rows) > 24*_HOUR:
         raise ValueError('No recent hourly history')
     return sorted(rows.items())
 
 
 def _memory(rows, now, measured):
-    # Replay the same hours on restart, rather than adding a fresh layer every
-    # refresh. Cool soil holds moisture longer; needles shed it in a few hours.
+    """Replay, never append. Long cues are separate from the seven-day chart."""
     rain = [None]*7
-    wet = soil = drip = frost = fresh = depth = melt = 0.
+    coverage = [0]*7
+    snow_hours = dry_hours = 0
+    wet = shade = roots = soil = runoff = drip = frost = fresh = depth = melt = 0.
     previous = rows[0][0] - _HOUR
     if measured and measured.stamp <= previous:
         depth = measured.value
     litter = dew = 0.
     for stamp, (temp, liquid, flakes, model, gust, point) in rows:
-        if now-stamp<86400:
-            hour=datetime.fromtimestamp(stamp,SF).hour
-            if (hour<7 or hour>=21) and gust is not None:
-                litter=max(litter,_unit((gust-30)/40)*exp(-(now-stamp)/90000))
-            if point is not None and 0<temp<14 and hour<10 and now-stamp<10800:
-                dew=max(dew,_unit(1-(temp-point)/2)*exp(-(now-stamp)/5200))
-        if measured and previous < measured.stamp < stamp:
-            # A missing model hour must not silently lose the snow report.
-            depth, previous = measured.value, measured.stamp
+        age = (now-stamp)/_HOUR
+        if gust is not None:
+            # Gusts can hit in daylight too. Debris lasts several quiet days.
+            litter = max(litter, _unit((gust-30)/40)*exp(-age/84))
+        if (age < 3 and point is not None and 0 < temp < 14
+                and datetime.fromtimestamp(stamp,SF).hour < 10):
+            dew = max(dew, _unit(1-(temp-point)/2)*exp(-age/1.45))
         dt = (stamp-previous)/_HOUR
+        if dt != 1:
+            # A gap is neither a dry spell nor a run of degree-hours at the
+            # next temperature. Re-anchor the pack from actual depth below.
+            dry_hours = 0
+            if not measured or measured.stamp > previous:
+                depth = 0.
+        step = min(1.,dt)
+        if measured and previous < measured.stamp < stamp:
+            depth = measured.value
+            step = min(step,(stamp-measured.stamp)/_HOUR)
         previous = stamp
-        day = int((now-stamp)//86400)
-        if liquid is not None:
+        day = int(age//24)
+        if day < 7 and liquid is not None:
             rain[6-day] = (rain[6-day] or 0) + liquid
-        if not day:
+            coverage[6-day] += 1
+        if not day and flakes is not None:
             fresh += flakes
-        depth += flakes
-        # Degree-hour melt between observations. Prefer direct depth over a
-        # running total; an observed zero must clear yesterday's snow, too.
-        thaw = min(depth, .022*max(temp, 0)*dt)
+            snow_hours += 1
+        depth += flakes or 0.
+        # Model depths in m, observational depths and snowfall in cm. Honor
+        # a measured zero just like any other observation, never as missing.
+        warm = max(temp,0.)
+        thaw = min(depth, .022*warm*step)
         depth -= thaw
         if measured and stamp == measured.stamp:
             depth = measured.value
@@ -175,16 +201,33 @@ def _memory(rows, now, measured):
             depth = model * 100
         melt = _unit(melt*exp(-dt/3) + thaw*1.5)
         moisture = (liquid or 0) + thaw
-        wet = _unit(wet*exp(-dt*(.027 + .004*max(0., temp))) + moisture*.25)
-        soil = _unit(soil*exp(-dt*(.005 + .00035*max(0., temp))) + moisture/22)
+        wet = _unit(wet*exp(-dt*(.027 + .004*warm)) + moisture*.25)
+        shade = _unit(shade*exp(-dt*(.011 + .0013*warm)) + moisture*.20)
         drip = _unit(drip*exp(-dt/2.3) + moisture*.65)
-        frost = _unit(frost*exp(-dt*(.08+.15*max(temp, 0))) + max(-temp, 0)*dt*.11)
+        frost = _unit(frost*exp(-dt*(.08+.15*warm)) + max(-temp, 0)*step*.11)
+        # Seepage feeds the falls for days. Grass responds more slowly to
+        # stored water, then fades over weeks, faster in hot weather. Never
+        # turn missing precipitation into a long, rain-free run.
+        runoff = _unit(runoff*exp(-dt/84) + moisture/26)
+        soil *= exp(-(dt-step)/240)
+        soil += (roots-soil)*(1-exp(-step/60))
+        roots = _unit(roots*exp(-dt*(.0024+.00012*warm)) + moisture/25)
+        if liquid is None or flakes or depth or thaw:
+            dry_hours = 0
+        elif liquid:
+            # A trace shower should not erase three weeks of dry hillside.
+            dry_hours = max(0.,dry_hours - liquid*36)
+        else:
+            dry_hours += 1
     if measured and measured.stamp >= previous:
         depth = measured.value
     age = (now-previous)/_HOUR
     return dict(history=previous, rain=tuple(rain), fresh=fresh, depth=depth,
-                litter=litter,dew=dew,
-                wet=wet*exp(-age/14), soil=soil*exp(-age/100), drip=drip*exp(-age/2.3),
+                rain_complete=tuple(n == 24 for n in coverage), snow_complete=snow_hours == 24,
+                depth_known=measured is not None or model is not None or depth > 0,
+                litter=litter, dew=dew, dry=_unit((dry_hours-7*24)/(21*24)),
+                wet=wet*exp(-age/14), shade=shade*exp(-age/40), soil=soil*exp(-age/240),
+                runoff=runoff*exp(-age/84), drip=drip*exp(-age/2.3),
                 frost=frost*exp(-age/5), melt=melt*exp(-age/3))
 
 
@@ -251,12 +294,14 @@ def _snow(index, now):
 
 def fetch(index, when):
     """Synchronous snapshot for asyncio.to_thread. Independent sources may fail."""
+    if not 0 <= index < len(_BENCHES):
+        raise ValueError('Not a fixed California landscape')
     now = int(when.timestamp())
     _, _, lat, lon = LOCATIONS[landscape_station(index)]
     rows = _source(index, 'hours', now, _HOUR, 24*_HOUR, lambda: _get(
         'https://api.open-meteo.com/v1/forecast', latitude=lat, longitude=lon,
         hourly='temperature_2m,rain,showers,snow_depth,snowfall,wind_gusts_10m,dew_point_2m',
-        past_hours=167, forecast_hours=1, timeformat='unixtime'),
+        past_hours=_HISTORY_HOURS-1, forecast_hours=1, timeformat='unixtime'),
         lambda body, cutoff: _history(body, now, cutoff))
     gauge = _gauge(index, now) if index in _GAUGES else None
     snow = _snow(index, now) if index in _GAUGES else None
@@ -310,10 +355,41 @@ _TIPS = {
     18: ((65,111,148),(359,102,151)), 19: ((14,99,139),(371,99,138)),
 }
 _GARDENS = {1,2,5,7,9,11,13,18}
+_LEAF_BEDS = _GARDENS | {0,3,4,8,10,12,15,17}
+
+# Sheltered edges of paving, the redwood walk and mountain forest floors.
+# Keep out of the open water and away from the centre of each road.
+_HOLLOWS = {1: ((32,185,16),(358,169,10)), 2: ((144,187,8),),
+            5: ((93,179,18),(147,165,11),(179,152,8)),
+            7: ((82,203,13),(298,178,11)), 8: ((36,193,16),(362,201,19)),
+            9: ((124,179,9),), 10: ((68,188,12),(344,180,8)),
+            11: ((93,185,13),(321,182,14)), 15: ((100,190,18),(310,191,13)),
+            18: ((136,186,13),(157,154,7))}
+
+
+def _pasture(layer, index, green, straw, night):
+    # Reuse the engraved hill boundaries, not the seasonal planting layer:
+    # landscape memory can be on even when the calendar effects are off.
+    from seasonal_landscape import _SLOPES
+    if index not in _SLOPES:
+        return
+    d = ImageDraw.Draw(layer)
+    tone = (188 if night else 252) if straw > green else 8
+    strength = abs(straw-green)
+    for polygon in _SLOPES[index]:
+        d.polygon(polygon,(tone,12*strength))
+    # Short broken cuts catch the light on straw. Vary density, never move
+    # stalks around between refreshes or on a switch from green to gold.
+    r = Random(index+218)
+    pixels = layer.load()
+    for y in range(54,220,3):
+        for x in range(r.randrange(6),398,6):
+            if r.randrange(20) < strength and pixels[x,y][1]:
+                d.line((x,y,x+2,y-1),(tone,190))
 
 
 @lru_cache(maxsize=12)
-def _cover(index, pack, rim, wet, frost, season, night, grass, litter):
+def _cover(index, pack, rim, wet, frost, season, night, grass, litter, straw=0):
     """Build a fixed engraving once per weather step; only sparks move."""
     r = Random(831+index)
     layer = Image.new('LA', SIZE)
@@ -321,6 +397,8 @@ def _cover(index, pack, rim, wet, frost, season, night, grass, litter):
     ice = 205 if night else 251
     glints = []
     path = _BENCHES[index]
+    if not pack and (grass or straw):
+        _pasture(layer,index,grass,straw,night)
     # Broken contour hatching. Dark soil in rain, rimmed in silver. Snow
     # spreads out from the same pockets, building rounded, shaded shelves.
     for (a,b),(c,e) in zip(path,path[1:]):
@@ -347,13 +425,18 @@ def _cover(index, pack, rim, wet, frost, season, night, grass, litter):
                 glints.append((x,y-1))
             if pack:
                 continue
-            # Fine blades respond to a week of rain, even once the hardscape
-            # has dried. Leave open water, masonry and streets clear.
-            if grass and rank < grass:
+            # Grass can stay green well after exposed surfaces dry.
+            if rank < grass:
                 bend = 2 if x%3 else -2
                 d.line((x-2,y-2,x,y,x+bend,y-2-grass),(166,178))
-            if litter and index in _GARDENS and rank < litter:
-                d.polygon([(x,y+5),(x+2,y+3),(x+5,y+4),(x+4,y+6)],(170 if night else 225,210))
+            if index in _LEAF_BEDS and rank < litter:
+                # Angular leaf, dark midrib, short fallen twig in dense drifts.
+                leaf_y = y+4+x%4
+                d.polygon([(x,leaf_y),(x+2,leaf_y-2),(x+6,leaf_y-1),(x+4,leaf_y+2)],
+                          (185 if night else 245,238))
+                d.line((x-1,leaf_y+1,x+3,leaf_y),(12,224))
+                if rank+3 < litter:
+                    d.line((x-1,leaf_y+3,x+7,leaf_y+4,x+9,leaf_y+3),(35,232))
             if season and index in _GARDENS and rank < 3:
                 d.line((x,y,x+2,y-5),(188,210))
                 if season == 1:
@@ -401,6 +484,42 @@ def _cover(index, pack, rim, wet, frost, season, night, grass, litter):
     return None, None, ()
 
 
+def _shaded_pools(d,index,t,shade):
+    # As the water recedes the outlying pockets vanish first. A reflected
+    # branch and a single moving sliver of sky, no perpetual rain impacts.
+    for j,(x,y,r) in enumerate(_HOLLOWS.get(index,())):
+        w = round(r*_unit(shade*1.4-.08*j))
+        if w < 3:
+            continue
+        h = 1+w//9
+        d.polygon(((x-w,y),(x-2,y-h),(x+w,y-1),(x+w//2,y+h),(x-w//2,y+h)),18)
+        d.line((x-w+1,y,x-2,y-h,x+w//2,y-h+1),188)
+        a = x + round(w*.32*sin(.81*t+x))
+        d.line((a-w//3,y+1,a+w//3,y+1),248)
+        d.line((x-2,y+h,x,y,x+3,y-1),0)
+
+
+def _swell(d,t,runoff):
+    # Widen the veil, never the measured river, after a storm or thaw.
+    # Match the lip and the curving plume in yosemite_art.yosemite().
+    strength = round(10*runoff)
+    wind = 4+2*sin(1.7*t)
+    for j in range(strength):
+        for side in (-1,1):
+            points = []
+            for y in range(93,145,5):
+                p = (y-93)/51
+                edge = 2+.30*j+(5+j)*p*p+p*sin(4*t-14*p+j)
+                x = 310-3*sin(tau*p/2)-wind*p*p + side*edge
+                points.append((round(x),y))
+            d.line(points,248 if j%3!=2 else 159)
+    for j in range(3*strength):
+        p = (t*(.8+runoff)+.618*j)%1
+        x = round(310-wind+(11+strength)*sin(j*2.3)*p)
+        y = round(144+j%4-12*sin(tau*p/2))
+        d.line((x,y,x+1,y),249 if j%3 else 85)
+
+
 def _water(d,index,t,gauge):
     if index == 10:
         # Fannette Island's foreshore emerges at lower Tahoe City stages.
@@ -441,11 +560,12 @@ def _relief(data, weather):
     rim = round(12*_unit((high/45)**.55))
     month = data.fetched.month
     season = 1 if month in (3,4,5) else 2 if month in (9,10,11) else 0
-    grass = 0
-    if data.index in _GARDENS or data.index in (0,3,4,12,17):
-        grass = round(data.soil*5)
+    grass = straw = 0
+    if data.index in _GARDENS or data.index in (0,3,4,12,14,17):
+        grass = round(data.soil*7)
+        straw = round(8*data.dry*(1-data.soil))
     return pack, season, _cover(data.index, pack, rim, round(12*wet),
-                                round(data.frost*10), season, night, grass, round(data.litter*6))
+                                round(data.frost*10), season, night, grass, round(data.litter*7), straw)
 
 
 def draw_drips(d, index, t, drip):
@@ -479,8 +599,12 @@ def draw(im, index, t, data, weather=None):
     if box:
         im.paste(layer[0], box, layer[1])
     d = ImageDraw.Draw(im)
+    if not pack and data.frost < .25 and data.shade > .08:
+        _shaded_pools(d,index,t,data.shade)
     if data.gauge and index in _GAUGES:
         _water(d,index,t,data.gauge)
+    if index == 11 and data.runoff > .05:
+        _swell(d,t,data.runoff)
     for n in range(min(4,len(glints))):
         cycle, age = divmod(t+n*.83,3.1)
         if age < .89:
@@ -507,6 +631,48 @@ def draw(im, index, t, data, weather=None):
                 d.point((x,y+2),245)
 
 
+def shoreline(im,index,t,marine,when,night):
+    """After marine.shoreline: broken high-water stains on the ebb.
+
+    Reuse only the gauge's quality-screened six-hour window; no predictions,
+    inferred turns or history saved across snapshots. A fresh reading at the
+    right station is required to know whether the stain is above the water.
+    """
+    if marine is None:
+        return
+    from marine import tide, SCENES, _EDGES, _REEFS
+    from coastal_data import _DATUMS
+    if index not in SCENES:
+        return
+    current = tide(index,when,marine)
+    if current is None or current > .8:
+        return
+    now = when.timestamp()
+    mean, high = _DATUMS[marine.station]
+    latest = marine.levels[-1]
+    peak = max((s for s in marine.levels if 0 <= now-s.stamp < 6*_HOUR),
+               key=lambda s:s.feet)
+    if peak.feet < mean+.7*(high-mean) or peak.feet - latest.feet < .65:
+        return
+    # The height of the trace stays fixed as the exposed band dries.
+    height = _unit((peak.feet-mean)/(high-mean))
+    damp = _unit((peak.feet-latest.feet)/2)*(1-(now-peak.stamp)/(6*_HOUR))
+    edges = _EDGES.get(index) or _REEFS.get(index)
+    if index == 19:  # Lower braces of the Santa Cruz boardwalk.
+        edges = ((x,156,5) for x in range(19,400,42))
+    d = ImageDraw.Draw(im)
+    for x,y,w in edges or ():
+        top = y-round((3 if index in _EDGES else 2)*height)-1
+        for j,a in enumerate(range(x-w,x+w-2,4)):
+            if (a*.618)%1 > damp:
+                continue
+            b = top+j%2
+            d.line((a,b,a+3,b+1),12,2)
+            d.line((a+1,b-1,a+3,b),168 if night else 229)
+            if sin(.92*t+a) > .88:
+                d.point((a,b+1),250)
+
+
 def _state(data):
     if data.depth>0:
         if data.melt>.12:
@@ -520,7 +686,14 @@ def _state(data):
         return 'Dew likely'
     if data.wet>.05:
         return 'Drying out'
-    return 'Dry ground'
+    if data.shade>.18 and data.index in _HOLLOWS:
+        return 'Shaded puddles'
+    if data.dry>.25 and data.soil<.22:
+        return 'Long dry spell'
+    if data.soil>.22:
+        return 'Moist soil'
+    complete = not data.rain_complete or data.rain_complete[-1]
+    return 'Dry ground' if complete and data.rain and data.rain[-1] is not None else 'Ground uncertain'
 
 
 def panel(data, when):
@@ -549,18 +722,21 @@ def panel(data, when):
         total = sum(values)/25.4
         for j, rain in enumerate(data.rain):
             x = 16+j*13
-            if rain is None:
+            if rain is None or (data.rain_complete and not data.rain_complete[j] and not rain):
                 d.ellipse((x+2,97,x+6,101),outline=255)
             else:
                 h = round(18*rain/max(1,*values))
                 d.rectangle((x,101-h,x+8,101),255)
-        period = '7d' if len(values)==7 else 'partial'
-        amount = f'{total:.2f} in' if values else '—'
-        label(d,(117,94),f'Rain · {period}   {amount}',15,600,'lm')
+        full = len(values)==7 and all(data.rain_complete)
+        period = '7d' if full else 'partial'
+        amount = f'{total:.2f} in' if full or total else '—'
+        label(d,(113,94),f'Rain · {period}  {amount}',15 if full else 14,600,'lm')
         if index == 10:
-            label(d,(384,94),f'{data.fresh/2.54:.1f} in new · 24h',14,580,'rm')
+            new = f'{data.fresh/2.54:.1f} in new' if data.snow_complete else 'New —'
+            label(d,(384,94),new+' · 24h',14,580,'rm')
         elif data.depth>0 or index==11:
-            label(d,(384,94),f'~{data.depth/2.54:.1f} in snow',14,580,'rm')
+            snow = f'~{data.depth/2.54:.1f} in snow' if data.depth_known else 'Snow —'
+            label(d,(384,94),snow,14,580,'rm')
     else:
         label(d,(16,78),'Recent weather unavailable',17,590,'lm')
     d.line((16,115,383,115),255)
@@ -586,9 +762,13 @@ def panel(data, when):
     elif valid:
         label(d,(16,135),'Last 24 hours',15,600,'lm')
         rain = data.rain[-1] if data.rain else None
-        amount = '—' if rain is None else f'{rain/25.4:.2f} in'
+        complete = not data.rain_complete or data.rain_complete[-1]
+        amount = f'{rain/25.4:.2f} in' if complete and rain is not None else '—'
         label(d,(384,135),amount+' rain',16,650,'rm')
         label(d,(16,165),'Estimated surface wetness',15,580,'lm')
+        if not complete and not data.wet:
+            label(d,(384,165),'—',16,650,'rm')
+            return im
         for j in range(15):
             x = 238+j*10
             d.rectangle((x,160,x+6,170),outline=255,fill=255 if j<round(15*data.wet) else 0)

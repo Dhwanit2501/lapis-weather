@@ -80,6 +80,15 @@ class OutlookTests(unittest.TestCase):
         self.assertIsNone(data.notices)
         self.assertEqual(data.alerts, ())
 
+    def test_two_hour_hint_coverage_after_delayed_refresh(self):
+        n=outlook._FORECAST_SLOTS
+        stamps=[NOW.timestamp()+900*i for i in range(n)]
+        rain=[0]*n
+        rain[11]=1
+        periods=tuple(outlook._periods(dict(time=stamps,precipitation=rain)))
+        self.assertTrue(any(amount and end-900==NOW.timestamp()+9000 for end,amount,_ in periods))
+        self.assertEqual(outlook._rain(periods,NOW),'Dry next hour')
+
     def test_rain_intervals(self):
         series = weather()['minutely_15']
         series['precipitation'] = [1, 0, 0, 0, 0, 1, 0, 0]

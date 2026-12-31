@@ -8,6 +8,7 @@ from weather_effects import animate, monochrome
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 SIZE = (400, 240)
+HEADER_OFFSET = 6  # Extra top clearance, shared with the weather accents.
 MODES = ('full', 'minimal', 'photo')
 FONT_PATH = Path(__file__).resolve().parent / 'fonts' / 'Inter.ttf'
 
@@ -99,6 +100,10 @@ def weather_module(layer, reading, demo=None):
     if high_low:
         high, low = high_low
         label(d, (384, 65), f'H {high}°   L {low}°', 12, 590, 'rt')
+    if len(reading)>5 and reading[5]:
+        hint=reading[5]
+        size=12 if font(12,620).getlength(hint)<=142 else 11
+        label(d,(384,81 if high_low else 65),hint,size,620,'rt')
 
 
 def place_module(layer, name, index, count, show_counter=True):
@@ -107,7 +112,7 @@ def place_module(layer, name, index, count, show_counter=True):
     d.ellipse((15, 185, 27, 197), fill=255)
     d.polygon([(15, 192), (27, 192), (21, 202)], fill=255)
     d.ellipse((19, 189, 23, 193), fill=0)
-    if '  ·  ' in name:
+    if '  ·  ' in name or font(18,630).getlength(name)>225:
         # A hybrid caption keeps the weather belonging to the picture by its
         # pin, distinct from the SF reading at the top. Never cover the counter.
         size=next((s for s in range(17,10,-1) if font(s,630).getlength(name)<=224),11)
@@ -134,27 +139,15 @@ def place_module(layer, name, index, count, show_counter=True):
             x += step
 
 
-@lru_cache(maxsize=2)
-def shading(mode):
-    # The independent corner fades let the image show through, even behind text.
-    # Darkening happens in grayscale, before conversion to the physical 1-bit panel.
-    mask = Image.new('L', SIZE, 0)
-    d = ImageDraw.Draw(mask)
-    if mode in ('full','idle'):
-        d.rounded_rectangle((-75, -60, 172, 82), radius=45, fill=219)
-        d.rounded_rectangle((-65, 172, 247, 280), radius=28, fill=207)
-    if mode == 'full':
-        d.rounded_rectangle((287, 176, 480, 290), radius=28, fill=199)
-    if mode in ('full', 'minimal', 'idle'):
-        d.rounded_rectangle((274, -60, 475, 83), radius=42, fill=215)
-    return mask.filter(ImageFilter.GaussianBlur(22))
-
-
 @lru_cache(maxsize=6)
 def text_layers(when, reading, name, index, count, mode, demo):
     overlay = Image.new('L', SIZE)
     if mode in ('full','idle'):
         clock_module(overlay, when)
+    weather_module(overlay, reading, demo)
+    # Move the header as one unit before placing the fixed footer.
+    overlay = ImageChops.offset(overlay, 0, HEADER_OFFSET)
+    if mode in ('full','idle'):
         if demo is None:
             place_module(overlay, name, index, count, show_counter=mode=='full')
         else:
@@ -162,31 +155,30 @@ def text_layers(when, reading, name, index, count, mode, demo):
             tour=len(reading)>6 and reading[6]
             label(d,(15,185),'‹   Swipe for sounds   ›' if tour else '‹   Swipe for effects   ›',15,650)
             label(d,(384,185),'Tap to exit',15,690,'rt')
-    weather_module(overlay, reading, demo)
     mask = overlay.point([0] * 110 + [255] * 146)
     # A one-pixel keyline prevents isolated dither dots breaking the letterforms.
     clear = mask.filter(ImageFilter.MaxFilter(3))
     return mask, clear
 
 
-@lru_cache(maxsize=2)
-def overlay_safety(mode):
-    safe = Image.new('L', SIZE)
-    d = ImageDraw.Draw(safe)
-    d.rounded_rectangle((265, -15, 408, 81), radius=20, fill=255)
-    if mode in ('full','idle'):
-        d.rounded_rectangle((-12, -15, 181, 79), radius=22, fill=255)
-        d.rounded_rectangle((-8, 181, 244, 210), radius=12, fill=255)
-    if mode == 'full':
-        d.rounded_rectangle((301, 184, 400, 205), radius=10, fill=255)
-    return safe.filter(ImageFilter.GaussianBlur(6))
+# Use the existing one-pixel keyline as the seed. Close narrow gaps between
+# letters, leave unused rows and corners alone, and feather only the last few
+# pixels. The all-white exterior is neutral for grayscale multiplication.
+_SHADE = [255-min(236,round(v*3.2)) for v in range(256)]
+
+
+@lru_cache(maxsize=12)
+def text_transmission(when, reading, name, index, count, mode, demo):
+    edge = text_layers(when, reading, name, index, count, mode, demo)[1]
+    density = edge.filter(ImageFilter.BoxBlur(3))
+    return density.point(_SHADE).filter(ImageFilter.GaussianBlur(1.8))
 
 
 @lru_cache(maxsize=8)
-def _base_photo(data, mode):
+def _base_photo(data, args):
     gray = Image.frombytes('L', SIZE, data)
-    if mode != 'photo':
-        gray = ImageChops.multiply(gray, ImageOps.invert(shading(mode)))
+    if args is not None:
+        gray = ImageChops.multiply(gray, text_transmission(*args))
     # Compress noisy mid-tones; retain fine structural edges at native resolution.
     soft = gray.filter(ImageFilter.GaussianBlur(.48))
     return Image.blend(gray, soft, .70).point(
@@ -194,14 +186,16 @@ def _base_photo(data, mode):
 
 
 def compose(background, when, reading, name, index, count, mode='full', demo=None, phase=0):
-    base = _base_photo(background.tobytes(), mode)
+    args = (when, reading, name, index, count, mode, demo)
+    base = _base_photo(background.tobytes(), None if mode == 'photo' else args)
     if mode == 'photo':
         return monochrome(base)
-    mask, clear = text_layers(when, reading, name, index, count, mode, demo)
+    mask, clear = text_layers(*args)
     kind = reading[2] if reading else 'unknown'
-    result = animate(base, kind, phase, overlay_safety(mode))
+    protection = ImageOps.invert(text_transmission(*args))
+    result = animate(base, kind, phase, protection)
     if kind in ('rain', 'storm', 'snow'):
-        result.paste(monochrome(base), mask=overlay_safety(mode).point([0]*145+[255]*111))
+        result.paste(monochrome(base), mask=protection.point([0]*145+[255]*111))
     result.paste(0, mask=clear)
     result.paste(255, mask=mask)
     return result

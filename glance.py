@@ -13,8 +13,19 @@ _MAX_SHIFT = 22.  # horizontal pixels either side of center
 _MAX_PITCH = 14.  # vertical travel scaled for the shorter screen axis
 _TILT_START = math.radians(5)
 _TILT_REST = math.radians(3)
-_RESPONSE = .070
+_SPRING = 33.  # radians/s; about 140 ms to travel 95% of a new target
 _LOG = logging.getLogger('bay-weather')
+
+
+def _settle(position, velocity, target, dt, limit):
+    """Exact critically damped spring; no frame-rate dependent integration."""
+    delta=position-target
+    impulse=velocity+_SPRING*delta
+    damp=math.exp(-_SPRING*dt)
+    pos=target+(delta+dt*impulse)*damp
+    if abs(pos)>=limit:
+        return math.copysign(limit,pos),0.
+    return pos,(velocity-_SPRING*impulse*dt)*damp
 
 
 def _mount(value):
@@ -33,6 +44,7 @@ class _Motion:
         self.last = self.desk = self.still = None
         self.active = False
         self.shift = self.pitch = 0.
+        self.vx = self.vy = 0.
         self.sent = None
         self._reset_gesture()
 
@@ -82,6 +94,7 @@ class _Motion:
         length = math.hypot(*accel)
         if gap > .25 or not .25 < length < 2 or not math.isfinite(math.hypot(*gyro)):
             self.still = None
+            self.vx=self.vy=0.
             self._reset_gesture()
             return None
         # Sample times are estimates. Don't credit a long delay to a single pulse.
@@ -122,8 +135,7 @@ class _Motion:
             # sideways lean moves the foreground by about one native pixel.
             x = accel[0]/length - self.desk[0]/gravity
             target = math.copysign(min(_MAX_SHIFT, max(0., abs(x)-.032)*60.), x)
-            blend = 1-math.exp(-dt/_RESPONSE)
-            self.shift += (target-self.shift)*blend
+            self.shift,self.vx=_settle(self.shift,self.vx,target,dt,_MAX_SHIFT)
             # Measure pitch relative to the calibrated Y/Z plane, including
             # on an inclined stand. Device +Y points up; screen rows go down.
             _, y, z = accel
@@ -132,9 +144,9 @@ class _Motion:
             if scale > .2:
                 lean = (y0*z-z0*y)/scale
                 dy = math.copysign(min(_MAX_PITCH, max(0.,abs(lean)-.032)*40.),lean)
-                self.pitch += (dy-self.pitch)*blend
+                self.pitch,self.vy=_settle(self.pitch,self.vy,dy,dt,_MAX_PITCH)
         else:
-            self.shift = self.pitch = 0.
+            self.shift = self.pitch = self.vx = self.vy = 0.
         state = self.active, (round(self.shift, 1),round(self.pitch, 1))
         if self.sent != state:
             self.sent = state

@@ -126,12 +126,16 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.ui.fade(32),30)
         when=self.now
         w=Weather(53,0,True,when,{when.date():(56,43)})
-        ink,_=text_layers(when,(53,'Sunny','sun',(56,43),'SF'),app.NAMES[1],1,20,'idle',None)
+        ink,edge=text_layers(when,(53,'Sunny','sun',(56,43),'SF'),app.NAMES[1],1,20,'idle',None)
         self.assertTrue(ink.crop((0,0,160,55)).getbbox())
         self.assertTrue(ink.crop((270,0,400,80)).getbbox())
         self.assertTrue(ink.crop((0,58,160,80)).getbbox())
         self.assertTrue(ink.crop((35,180,245,210)).getbbox())
         self.assertIsNone(ink.crop((260,180,400,210)).getbbox())
+        full,_=text_layers(when,(53,'Sunny','sun',(56,43),'SF'),app.NAMES[1],1,20,'full',None)
+        changed=ImageChops.difference(full,ink).getbbox()
+        self.assertGreaterEqual(changed[0],260)
+        self.assertGreaterEqual(changed[1],180)
         for step in (0,15,30):
             frame=app.render(when.date(),1,w,minute=when.time(),phase=3,
                              mode='idle' if step==30 else 'full',fade=step)

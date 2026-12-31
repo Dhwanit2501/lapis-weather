@@ -168,6 +168,24 @@ def _stars(im, index, minute, station, sun_alt):
         draw.ellipse((x-1,y-1,x+1,y+1), fill=255)
 
 
+@lru_cache(maxsize=6)
+def overhead(index, minute, station):
+    """Extra 24 rows of catalog sky, padded horizontally for handheld pans."""
+    strip=Image.new('L',(480,24),_NIGHT[0])
+    d=ImageDraw.Draw(strip)
+    altitude=celestial.ephemeris(minute,station).sun.alt
+    for hip,pos,mag in celestial.stars(minute,station):
+        x,y=celestial.project(index,pos)
+        if not -24<=y<0 or altitude>-3-mag*1.7:
+            continue
+        x,y=x+40,y+24
+        if mag<1.4 or hip in _FEATURED and mag<3:
+            d.line((x-1,y,x+1,y),188)
+            d.line((x,y-1,x,y+1),188)
+        d.point((x,y),255 if hip in _FEATURED or mag<3 else 201)
+    return strip
+
+
 def _lunar_disk(im, center, arc, state):
     if not state.moon_up or state.lit < .007:
         return
