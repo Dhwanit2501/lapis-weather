@@ -8,6 +8,7 @@ from math import cos, pi, sin
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import ambient
+import argentina_life
 import global_art
 import india_art
 import west_art
@@ -405,6 +406,9 @@ def draw(im, key, when, t, night, kind, weather, options, tilt=0):
     sun = not night and kind in ('sun','partly')
     hot = sun and dry and temp is not None and temp >= 90
     monsoon = 6 <= month <= 9
+    if key in argentina_life.SITES:
+        argentina_life.season(im,key,when,t,night,kind,weather,options,tilt,_bank,_dust,_spray,_dawn)
+        return
     d = ImageDraw.Draw(im)
 
     # The original six plates are flat; the later books have different

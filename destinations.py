@@ -21,6 +21,12 @@ REGIONS = (
     ('HK','Asia/Hong_Kong',{'hongkong':(22.29,114.17)}),
     ('CA','America/Edmonton',{'rockies':(51.18,-115.57)}),
     ('NL','Europe/Amsterdam',{'amsterdam':(52.37,4.89)}),
+    # One civil time zone from the Andes to the Atlantic, Tierra del Fuego included.
+    ('AR','America/Argentina/Buenos_Aires',{
+        'obelisco':(-34.604,-58.382),'colon':(-34.601,-58.383),'puertomadero':(-34.608,-58.365),
+        'iguazu':(-25.695,-54.437),'mendoza':(-33.04,-68.88),'lanin':(-39.637,-71.503),
+        'cardones':(-25.17,-65.98),
+        'peritomoreno':(-50.496,-73.138),'ushuaia':(-54.871,-68.083),'valdes':(-42.51,-63.94)}),
     ('MV','Indian/Maldives',{'maldives':(4.18,73.51)}),
     ('IN','Asia/Kolkata',{
         'mumbai':(18.94,72.82),'ahmedabad':(23.03,72.58),'gateway':(18.922,72.835),

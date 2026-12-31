@@ -62,13 +62,14 @@ def collections():
     # Native-resolution contact sheets: show every scene, not just the featured ones.
     views = {}
     for name, slug in (('California','california'), ('California+','california-plus'),
-                       ('India','india'), ('World','world')):
+                       ('India','india'), ('World','world'), ('Argentina','argentina')):
         deck = travel.collection(name, None) or (None,)*len(app.NAMES)
         sheet = Image.new('1', (804, ((len(deck)+1)//2)*219-4))
         for i, view in enumerate(deck):
             key = view.key if view else i
             night = key in (4, 14, 15, 'tokyo', 'iceland', 'paris', 'singapore',
-                            'amritsar', 'sealink', 'griffith', 'hongkong', 'dubai')
+                            'amritsar', 'sealink', 'griffith', 'hongkong', 'dubai',
+                            'obelisco', 'puertomadero')
             frame = landscape(0 if view else i, 21 if night else 14, 0, 52 if night else 64,
                               6.3, view=view, mode='idle')
             sheet.paste(frame.crop(CROP), (404*(i%2), 219*(i//2)))

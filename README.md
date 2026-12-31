@@ -4,9 +4,9 @@ A living wallpaper for the **400 × 240 monochrome display on Lapis**. Watch rai
 
 ![Animated Golden Gate Bridge in a night storm with rain and a localized lightning strike](docs/images/storm.gif)
 
-[Install on Lapis](#install-on-lapis) · [Screenshots](#screenshots) · [All 74 scenes](#all-74-scenes) · [Controls](#controls) · [Weather Atlas](#weather-atlas) · [Update or uninstall](#update-or-uninstall)
+[Install on Lapis](#install-on-lapis) · [Screenshots](#screenshots) · [All 84 scenes](#all-84-scenes) · [Controls](#controls) · [Weather Atlas](#weather-atlas) · [Update or uninstall](#update-or-uninstall)
 
-- **74 animated landscapes** across California, California+, India and World, plus optional Local art. Browse the gallery, save California favorites or let weather and daylight guide the rotation.
+- **84 animated landscapes** across California, California+, India, World and Argentina, plus optional Local art. Browse the gallery, save California favorites or let weather and daylight guide the rotation.
 - **Six-hour and seven-day forecasts**, NWS alerts, a radar loop, observed tides, air quality and a planetarium.
 - **No account or API key required.** Starts with San Francisco weather. IP-based location is optional and off by default.
 
@@ -75,7 +75,7 @@ To use the formats shown above, tap the wallpaper, press **A** and swipe up once
 
 </details>
 
-## All 74 scenes
+## All 84 scenes
 
 Open a collection to see every wallpaper in gallery order. The clock and weather stay visible, just as they do when the scene counter fades.
 
@@ -85,6 +85,7 @@ Open a collection to see every wallpaper in gallery order. The clock and weather
 | California+ | 16 | [Joshua Tree to Mammoth Lakes](docs/images/scenes-california-plus.png) |
 | India | 16 | [Gateway of India to Gir National Park](docs/images/scenes-india.png) |
 | World | 22 | [Brooklyn Bridge to the Maldives](docs/images/scenes-world.png) |
+| Argentina | 10 | [Obelisco to Península Valdés](docs/images/scenes-argentina.png) |
 
 ### The original California collection
 
@@ -122,6 +123,7 @@ to apply it. **California** is the default and keeps its own favorites.
 - **World:** Brooklyn Bridge, Tower Bridge, Marine Drive, Sabarmati Riverfront, Mount Fuji, Tokyo, the Swiss Alps, Paris’s Eiffel Tower, Venice canals, Sydney Harbour, Iceland’s northern lights, Dubai, Central Park, Big Ben, Kyoto, Santorini, Singapore’s Marina Bay, Norwegian fjords, Hong Kong Harbour, Canadian Rockies, Amsterdam and the Maldives.
 - **India:** Gateway of India, Statue of Unity, Ahmedabad Old City, Taj Mahal, Udaipur Lake Palace, the Rann of Kutch, Golden Temple, Varanasi Ghats, Hawa Mahal, Kerala Backwaters, Goa Beaches, Dal Lake, Mumbai Sea Link, Vidhana Soudha, Somnath Temple and Gir National Park.
 - **California+:** Joshua Tree, Death Valley, Mount Shasta, Half Moon Bay, Mendocino, Sequoia National Park, Lake Shasta, San Diego, Griffith Observatory, Malibu, Redwood National Park, Carmel-by-the-Sea, San Jose, Oakland Skyline, Berkeley Hills and Mammoth Lakes.
+- **Argentina:** Obelisco, Teatro Colón, Puerto Madero, Cataratas del Iguazú, Viñedos de Mendoza, Volcán Lanín, Los Cardones, Glaciar Perito Moreno, Faro de Ushuaia and Península Valdés.
 
 By default these illustrations use the usual Auto IP, Redwood City or SF reading; Landscape and Hybrid use SF outside the original California collection. **Destination weather** (page 12, off by default) instead requests Open-Meteo conditions for the fixed landmark being displayed, not for thumbnails. It requires no device location. Landscape lighting, weather and the time by the pin follow the destination. The upper clock and forecast, LED weather source and quiet hours stay local. A label of **Home sky** means the destination feed is pending, missing or stale and the illustration is using the usual weather source. Switching away discards the active weather transition, not your California favorites. Generated Local scenes never request another location.
 

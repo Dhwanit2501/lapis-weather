@@ -100,7 +100,7 @@ SOUND_PRESETS = {'Nature':(True,True,True,False),'Immersive':(True,True,True,Tru
                  'Weather only':(True,True,False,False),'Rain only':(True,False,False,False)}
 SOUND_MODES = tuple(SOUND_PRESETS)
 VOLUMES = ('wallpaper_volume','weather_volume')
-TRAVEL_COLLECTIONS = ('World','India','California+')
+TRAVEL_COLLECTIONS = ('World','India','California+','Argentina')
 COLLECTIONS = ('California','Local',*TRAVEL_COLLECTIONS)
 INTERVALS = (1440,60,15,5)
 

@@ -75,7 +75,7 @@ class TravelTests(TestCase):
             self.s.atlas.select(True,self.u,0)
             self.assertEqual(self.s.atlas.wanted(),())
             self.key(9);self.key(5)
-            for mode in ('India','California+','California'):
+            for mode in ('India','California+','Argentina','California'):
                 self.key(6);self.assertEqual(self.u.gallery_mode,mode)
             self.key(2)
             self.assertEqual(self.o.collection,'California')
