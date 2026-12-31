@@ -8,6 +8,7 @@ from math import ceil
 from PIL import Image, ImageDraw
 from california import SF, LOCATIONS, PREFS, BASE_STATIONS
 from wallpaper import SIZE, font, label
+import units
 
 FILE = PREFS.with_name('departure.json')
 RULES = ('Off', 'Once', 'Weekdays', 'Every day')
@@ -105,7 +106,7 @@ class Plan:
 
 
 def clock(dt):
-    return dt.strftime('%-I:%M %p')
+    return units.clock(dt)
 
 
 def day_name(dt, now):
@@ -164,6 +165,8 @@ def editor(plan, now, row, error=False):
             # Hour and minute are independently selectable, including AM/PM.
             chunks=[(282,str(plan.hour%12 or 12),0),(301,':',-1),(322,f'{plan.minute:02}',1),
                     (363,'AM' if plan.hour<12 else 'PM',0)]
+            if units.clock24():
+                chunks=[(320,f'{plan.hour:02}',0),(339,':',-1),(360,f'{plan.minute:02}',1)]
             for x,s,j in chunks:
                 if row==j:
                     d.rounded_rectangle((x-16,y-11,x+16,y+11),5,fill=255)

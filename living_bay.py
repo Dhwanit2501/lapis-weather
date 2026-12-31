@@ -13,6 +13,7 @@ from wallpaper import HEADER_OFFSET, text_layers, text_transmission
 from wallpaper_motion import grain
 import ambient
 import ocean_swell
+import units
 import storm_depth
 import weather_story
 from california import Options
@@ -416,7 +417,7 @@ def forest_light():
 TONES = [max(0,min(255,round((v-128)*1.48+128))) for v in range(256)]
 
 
-@lru_cache(maxsize=6)
+@units.formatted_cache(maxsize=6)
 def ink_masks(when, reading, name, index, count, mode, demo):
     foreground, edge = text_layers(when, reading, name, index, count, mode, demo)
     return foreground.convert('1'), ImageChops.invert(edge).convert('1')
@@ -427,6 +428,7 @@ def draw(index, when, reading, name, count, mode, demo, t, night, period=None,
     import daily_motion
     import microclimate
     options=options or Options()
+    units.use(options)
     from scene_moments import behind, front
     kind=reading[2] if reading else 'unknown'
     view=layers.travel if layers else None
@@ -450,7 +452,7 @@ def draw(index, when, reading, name, count, mode, demo, t, night, period=None,
     if view:
         name,index,count=view.name,view.position,view.count
         if destination:
-            name+=f"  ·  {when:%H:%M} {weather.temperature}°"
+            name+=f"  ·  {when:%H:%M} {units.degrees(weather.temperature)}"
         elif options.destination and options.collection in ('World','India','California+') and demo is None:
             name+='  ·  Home sky'
     if not view and demo is None and options.weather_mode=='Hybrid' and mode in ('full','idle'):
@@ -669,6 +671,7 @@ class Plane(NamedTuple):
 def _finish(im,index,view,when,hud_time,reading,name,count,mode,demo,t,night,kind,weather,
             seasonal,options,fade_step,tilt,pitch,pan,lift,wipe,wind,sample):
     from seasonal_art import decorate
+    units.use(options)
     if options.glass and (options.effects or demo is not None):
         import window_glass
         im=im.copy()  # Keep the outgoing terrain clean for a later scene change.

@@ -28,6 +28,7 @@ from wallpaper import MODES, SIZE, compose
 from weather_effects import ANIMATED, rain_lights
 from rainfall import RAIN_SAMPLES, SIZE_TEST, RainSample, RainTrack, field as rain_field
 import living_bay
+import units
 import weather_panels
 import ambient
 import soundscape
@@ -94,6 +95,7 @@ def artwork(index, illustrations=False):
 
 
 def render(day, index, weather, illustrations=False, minute=None, mode='full', demo=None, phase=0, style='living', seasonal=True, options=None, tide=0., ferry=None, fade=0, tilt=0, layers=None, exposure=None, *, split=False):
+    units.use(options)
     zone = station_zone(getattr(weather,'station',0))
     minute = minute or datetime.now(zone).timetz().replace(second=0, microsecond=0)
     when = datetime.combine(day, minute, tzinfo=minute.tzinfo or zone)
@@ -459,7 +461,8 @@ class State:
         data=self.window_data(self.plan.station,wall)
         if not trip or data is None:
             return ''
-        key=(self._trip_key,self.revision)
+        units.use(self.options)
+        key=(self._trip_key,self.revision,self.options.celsius)
         if key!=self._hint_key:
             from golden_window import arrival
             self._hint=arrival(data,trip.arrive)
@@ -491,7 +494,9 @@ class State:
             return ''
         outlook=self.recent_outlook(local)
         window=self.window_data(self.station,local)
-        key=(self.revision,int(local.timestamp()//60),self.station,weather.fetched,
+        units.use(self.options)
+        key=(self.revision,self.options.celsius,self.options.clock24,
+             int(local.timestamp()//60),self.station,weather.fetched,
              weather.code,weather.temperature,outlook is not None,window is not None)
         if key!=self._weather_hint_key:
             from weather_hint import describe
@@ -726,6 +731,7 @@ def panel_frame(ui,wall,weather,index):
     import gallery
     import outlook
     state=ui.state
+    units.use(ui.options)
     location='Finding city' if state.locating() else LOCATIONS[state.station][0]
     wall=wall.astimezone(station_zone(state.station))
     data=state.outlook(wall)

@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 import celestial
 from california import LOCATIONS, station_zone
 from wallpaper import SIZE, font, label
+import units
 
 
 def _time(moment):
@@ -17,7 +18,7 @@ def _time(moment):
     stamp = datetime.fromtimestamp(seconds, moment.tzinfo)
     if stamp.date() != moment.date():
         stamp = moment
-    return stamp.strftime('%-I:%M %p')
+    return units.clock(stamp)
 
 
 def _phase(state):
@@ -89,7 +90,7 @@ def render(when, station=0):
     im = Image.new('L', SIZE)
     d = ImageDraw.Draw(im)
     label(d, (16, 20), 'Planetarium', 22, 670, 'lm')
-    heading = f'{LOCATIONS[station][1]}  ·  {day:%b %-d}  ·  {local:%-I:%M %p}'
+    heading = f'{LOCATIONS[station][1]}  ·  {day:%b %-d}  ·  {units.clock(local)}'
     size = 14 if font(14, 610).getlength(heading) < 229 else 13
     label(d, (384, 21), heading, size, 610, 'rm')
     for y in (35, 136):

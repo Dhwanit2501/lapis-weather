@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from california import LOCATIONS, SF, conditions, station_zone
 from wallpaper import SIZE, font, icon, label
+import units
 
 
 @dataclass(frozen=True)
@@ -188,7 +189,7 @@ def _sun(days, when):
                 minutes = ceil((event.timestamp() - when.timestamp()) / 60)
                 h, m = divmod(minutes, 60)
                 left = f'{h}h {m:02}m' if h else f'{m}m'
-                return f'{name} {event:%-I:%M %p} in {left}'
+                return f'{name} {units.clock(event)} in {left}'
     return 'Sun times unavailable'
 
 
@@ -228,6 +229,10 @@ def _value(n, suffix=''):
     return '—' if n is None else f'{n}{suffix}'
 
 
+def _degrees(value):
+    return '—' if value is None else units.degrees(value)
+
+
 def _week(layer, d, days, today):
     if not days:
         label(d, (200, 86), '7-day forecast unavailable', 19, 600, 'mm')
@@ -242,8 +247,8 @@ def _week(layer, d, days, today):
         else:
             label(d, (x, 49), day.date.strftime('%a'), 14, 610, 'mm')
         layer.paste(ImageOps.invert(icon(day.kind)), (x-15, 57))
-        label(d, (x, 93), _value(day.high, '°'), 20, 660, 'mm')
-        label(d, (x, 111), _value(day.low, '°'), 15, 560, 'mm')
+        label(d, (x, 93), _degrees(day.high), 20, 660, 'mm')
+        label(d, (x, 111), _degrees(day.low), 15, 560, 'mm')
         label(d, (x, 127), _value(day.chance, '%'), 13, 570, 'mm')
 
 
@@ -268,9 +273,11 @@ def render(data, when, location, tide='', room=''):
 def _timing(notice, when):
     info = [notice.severity] if notice.severity else []
     if notice.onset and notice.onset.timestamp() > when.timestamp():
-        info.append(f'From {notice.onset.astimezone(when.tzinfo):%a %-I:%M %p}')
+        onset = notice.onset.astimezone(when.tzinfo)
+        info.append(f'From {onset:%a} {units.clock(onset)}')
     if notice.end:
-        info.append(f'Until {notice.end.astimezone(when.tzinfo):%a %-I:%M %p}')
+        end = notice.end.astimezone(when.tzinfo)
+        info.append(f'Until {end:%a} {units.clock(end)}')
     return '  ·  '.join(info) or 'National Weather Service'
 
 

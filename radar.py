@@ -18,6 +18,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from california import SF, UTC
 from wallpaper import SIZE, font, label
+import units
 
 
 _URL = 'https://opengeo.ncep.noaa.gov/geoserver/kmux/ows?'
@@ -230,7 +231,7 @@ def panel(data, when, t):
         label(d,(279,134),'Radar offline',15,560,'lm')
     else:
         local = scan.time.astimezone(SF)
-        label(d,(278,58),local.strftime('%-I:%M %p'),24,700,'lm')
+        label(d,(278,58),units.clock(local),24,700,'lm')
         label(d,(279,81),local.strftime('%b %-d  ·  %Z'),14,570,'lm')
         n = len(frames)
         for i in range(n):

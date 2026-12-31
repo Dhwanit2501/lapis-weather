@@ -243,7 +243,7 @@ volume on upgrade (20% on a new installation). Neither changes system volume.
   the wallpaper keeps running. The original photo and illustration modes stay silent.
 
 **Settings:** tap the wallpaper, then press A. Swipe up/down to select across
-twelve sections; A or horizontal swipes change a value. Tap to close. Settings
+thirteen sections; A or horizontal swipes change a value. Tap to close. Settings
 save at ~/.config/bay-area-weather/settings.json. Old hourly, mountain, dimming
 and seasonal choices are preserved.
 
@@ -256,7 +256,7 @@ and seasonal choices are preserved.
   - **Rare moments** enables occasional illustrated wildlife, flights, sailings, shooting stars, waterfall rainbows and holiday fireworks. These do not indicate real sightings or trigger new audio or LED cues.
   - **Seasonal scenery** changes vegetation, hills, vineyards, beaches and waterfall spray on the original California plates. Landscape memory incorporates recent modeled rain when available. Holiday decorations have their own switch.
 - **Depth & sky (page 11):** turn Panoramic tilt, Water motion, Cloud depth and Sky events on or off separately. Panoramic tilt builds on Tilt parallax and Lift to reveal. Look to either side of the Golden Gate for Marin’s tunnel road or the skyline beyond Alcatraz. Each side has its own drawing, with bridge approaches, roads, ridges and vineyard rows continuing past the original frame. Clouds move across the whole view while the clock stays put. Turn Panoramic tilt off for the original short travel.
-- **Lens & replay (page 12):** switch cinematic transitions, glass, weather typography, destination weather and daily replay independently. From the first setting swipe up once to wrap to Daily replay. Both replay and destination weather are opt-in.
+- **Lens & replay (page 12):** switch cinematic transitions, glass, weather typography, destination weather and daily replay independently. From the first setting swipe up three times to reach Daily replay. Both replay and destination weather are opt-in.
   - **Daily replay:** press A to start collecting current reports. After two distinct reports (normally about ten minutes), physically click the sensor on that row to watch a silent 36-second replay on the chosen landscape. Tap to exit. Playback never drives the LEDs or changes the forecast. The first and last report times show the coverage. Sky motion is interpolated between readings. Long gaps are cut, not filled with invented reports. This is a reconstruction from the clock station’s current-condition feed, not a camera recording, forecast scrubber or log of destination visits. Only the current local day and station are retained in RAM. Switching stations, disabling replay or restarting erases the readings; no backfill or file is created.
   - **Weather glass:** lean the device to deflect sliding drops. Hold A, swipe the fingerprint sensor sideways and release A to clear beads, mist and frost. This does not remove landscape rain or change its LEDs. **Weather typography** adds small shadows, moonlit edges, snow and drips around the clock and temperature without moving the lettering.
 - In the original California collection, heavy rain runs down glass and spills from gutters, puddles reflect moving lights and slowly dry, wind bends foliage, and snow collects on branches, roofs and bridge cables. Look for cold-morning breath, smoke, hot-road shimmer and headlights in fog. Streets follow weekday and weekend routines; rain brings out umbrellas. These are illustrations, not traffic reports or measured snow depths.
@@ -293,6 +293,9 @@ and seasonal choices are preserved.
   details remain tied to the depicted place. Ocean & low clouds and Landscape
   memory can be disabled separately. Sunset glow subtly warms high-scoring
   sunsets only; the calibrated clear afternoon center stays RGB 173,93,0.
+- **Units & clock (page 13; swipe up from the first setting):** show temperatures in
+  **°F** or **°C** and times in **12-hour** or **24-hour** format. The defaults are
+  °F and 12-hour. Compact timestamps on tide gauges, field notes, destination pins, the replay timeline and the quiet-hours summary remain 24-hour. Switching units changes the display, not weather thresholds. Celsius readings are rounded from the available Fahrenheit values.
 - Optional cinematic motion moves the background and foreground separately.
   The separate Hide details after 30s setting hides the extra details even without
   motion sensing, and makes a first tap restore them instead of opening the forecast.

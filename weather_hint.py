@@ -6,6 +6,7 @@ minute-level claims from hourly probabilities or infer dry weather across a gap.
 from datetime import datetime
 from math import ceil
 from california import conditions
+import units
 
 WET=('storm','rain','snow')
 
@@ -27,7 +28,7 @@ def _arrival(what,when,stamp,*,hourly=False):
                 return f'{what} in {h} hr {m} min'
             return f'{what} in {h} hour'+('s' if h>1 else '')
     local=datetime.fromtimestamp(stamp,when.tzinfo)
-    clock=local.strftime('%-I:%M %p' if local.minute else '%-I %p')
+    clock=units.clock(local) if local.minute else units.hour(local.hour)
     return f'{what} at {clock}'
 
 
@@ -97,11 +98,11 @@ def describe(when,w,outlook=None,window=None):
     if upcoming:
         stamp,temp,sky,chance=upcoming[0]
         if not wet and kind in ('fog','cloud') and sky in ('sun','moon','partly'):
-            return 'Clearing by '+stamp.astimezone(when.tzinfo).strftime('%I %p').lstrip('0')
+            return 'Clearing by '+units.hour(stamp.astimezone(when.tzinfo).hour)
         delta=temp-w.temperature
         if abs(delta)>=5:
-            clock=stamp.astimezone(when.tzinfo).strftime('%I %p').lstrip('0')
-            return ('Falling' if delta<0 else 'Rising')+f' ~{abs(delta)}° by '+clock
+            clock=units.hour(stamp.astimezone(when.tzinfo).hour)
+            return ('Falling' if delta<0 else 'Rising')+f' ~{units.difference(abs(delta))}° by '+clock
     sun=w.sun.get(when.date())
     if sun and sun[0]<sun[1]:
         for label,event in zip(('Sunrise','Sunset'),sun):

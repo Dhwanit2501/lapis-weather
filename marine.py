@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 import coastal_data as coast
 from california import LOCATIONS, landscape_station
 from wallpaper import SIZE, label
+import units
 
 
 # Pacifica and Bay Bridge have prediction sites but no active tide gauge there.
@@ -454,7 +455,7 @@ def panel(data, when):
         return im
     water = _fresh(data.water, now, _BUOY_AGE)
     if water:
-        text = f'Water {water.fahrenheit:.1f}°F   {_clock(water.stamp)}'
+        text = f'Water {units.convert(water.fahrenheit):.1f}°{units.symbol()}   {_clock(water.stamp)}'
     else:
         text = 'Water stale' if data.water else 'Water unavailable'
     label(d, (384, 146), text, 14, 620, 'rm')

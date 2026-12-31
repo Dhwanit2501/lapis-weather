@@ -86,13 +86,13 @@ class WorldTests(TestCase):
 
     def test_switches_persist_and_default_private(self):
         o=Options()
-        self.assertEqual(o.values()[41:],(True,)*7+(False,False))
+        self.assertEqual(o.values()[41:50],(True,)*7+(False,False))
         with TemporaryDirectory() as tmp:
             p=Path(tmp)/'prefs.json'
             for i in range(41,len(SETTINGS)):
                 o.toggle(i)
             o.save(p);self.assertEqual(Options.load(p),o)
-        self.assertEqual(o.values()[41:],(False,)*7+(True,True))
+        self.assertEqual(o.values()[41:50],(False,)*7+(True,True))
 
 
 class DailyReplay(TestCase):

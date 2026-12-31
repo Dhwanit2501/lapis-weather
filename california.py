@@ -94,6 +94,7 @@ SETTINGS = (
     ('scene_cuts','Cinematic transitions'), ('glass','Weather glass'),
     ('lettering','Weather typography'), ('destination','Destination weather'),
     ('day_replay','Daily replay'),
+    ('celsius','Temperature'), ('clock24','Clock format'),
 )
 SOUND_PRESETS = {'Nature':(True,True,True,False),'Immersive':(True,True,True,True),
                  'Weather only':(True,True,False,False),'Rain only':(True,False,False,False)}
@@ -164,6 +165,8 @@ class Options:
     lettering: bool = True
     destination: bool = False
     day_replay: bool = False
+    celsius: bool = False
+    clock24: bool = False
 
     @property
     def hourly(self):
