@@ -10,9 +10,10 @@ from wallpaper import SIZE
 from weather_effects import SCREEN
 
 SHORE={0,3,4,6,10,12,14,16,17,19,'mumbai','nyc','sydney','iceland','halfmoon',
-       'mendocino','goa','sealink','somnath','maldives','malibu','carmel','sandiego','fjords'}
+       'mendocino','goa','sealink','somnath','maldives','malibu','carmel','sandiego','fjords','ushuaia','valdes'}
 CITY={1,6,7,8,15,'nyc','london','tokyo','dubai','oldcity','paris','bigben',
-      'singapore','amsterdam','hongkong','bengaluru','sanjose','oakland'}
+      'singapore','amsterdam','hongkong','bengaluru','sanjose','oakland',
+      'obelisco','colon','puertomadero'}
 
 
 def choose(old,new,conditions,opts):

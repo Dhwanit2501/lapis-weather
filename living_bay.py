@@ -16,7 +16,7 @@ import ocean_swell
 import units
 import storm_depth
 import weather_story
-from california import Options
+from california import Options, TRAVEL_COLLECTIONS
 
 SEA = {0:154, 3:142, 4:142, 6:158, 10:127, 12:135, 13:145, 14:132, 16:132, 17:135, 19:157}
 CELESTIAL = [(199, 46), (198, 42), (257, 56), (184, 33), (235, 38), (197, 53),
@@ -453,7 +453,7 @@ def draw(index, when, reading, name, count, mode, demo, t, night, period=None,
         name,index,count=view.name,view.position,view.count
         if destination:
             name+=f"  ·  {when:%H:%M} {units.degrees(weather.temperature)}"
-        elif options.destination and options.collection in ('World','India','California+') and demo is None:
+        elif options.destination and options.collection in TRAVEL_COLLECTIONS and demo is None:
             name+='  ·  Home sky'
     if not view and demo is None and options.weather_mode=='Hybrid' and mode in ('full','idle'):
         from california import conditions

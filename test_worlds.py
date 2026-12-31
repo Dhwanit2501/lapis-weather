@@ -20,7 +20,7 @@ HOME=Weather(50,0,False,NOW,{},hourly=(('not in the replay',),))
 
 class WorldTests(TestCase):
     def test_site_inventory_and_time_zones(self):
-        self.assertEqual([len(travel.BOOKS[k]) for k in ('World','India','California+')],[22,16,16])
+        self.assertEqual([len(travel.BOOKS[k]) for k in ('World','India','California+','Argentina')],[22,16,16,15])
         self.assertEqual(set(destinations.SITES),{k for scenes in travel.BOOKS.values() for k,_ in scenes})
         for key in destinations.SITES:
             station=destinations.station(key)

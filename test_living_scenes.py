@@ -171,7 +171,7 @@ class Rotation(TestCase):
                     frame=app.render(NOW.date(),0,w,minute=NOW.timetz(),phase=1.75,
                                      layers=app.atlas.Layers(w,travel=v),tilt=angle)
                     self.assertEqual((frame.mode,frame.size,len(frame.tobytes())),('1',(400,240),12000))
-        self.assertEqual(len(keys),54)
+        self.assertEqual(len(keys),69)
 
 
 class Motion(TestCase):

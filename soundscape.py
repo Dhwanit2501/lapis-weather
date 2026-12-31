@@ -35,7 +35,10 @@ _DEST = {'nyc':6,'london':6,'mumbai':19,'ahmedabad':13,'fuji':10,'tokyo':15,
          'centralpark':1,'bigben':7,'kyoto':13,'santorini':17,'singapore':6,
          'fjords':12,'hongkong':6,'rockies':10,'amsterdam':13,'maldives':3,
          'lakeshasta':10,'sandiego':16,'griffith':9,'malibu':3,'redwoods':5,
-         'carmel':17,'sanjose':7,'oakland':6,'berkeley':9,'mammoth':10}
+         'carmel':17,'sanjose':7,'oakland':6,'berkeley':9,'mammoth':10,
+         'obelisco':7,'colon':1,'puertomadero':13,'iguazu':11,'mendoza':18,
+         'lanin':10,'aconcagua':10,'laslenas':10,'cardones':9,'peritomoreno':10,
+         'ushuaia':4,'valdes':3,'purmamarca':18,'bariloche':10,'ibera':13}
 _COAST = (0,3,4,6,12,14,16,17,19)
 _TOWN = (0,1,2,6,7,8,9,13,15,16,19)
 # Bridge decks and city streets keep the approved urban rain bed. Coasts,
@@ -182,7 +185,7 @@ def mix(c,o,recovery=None,stable=None):
     # weather, never to nature or traffic, even in Weather only mode.
     if weather and not rain_only and foggy and not wet and i in _COAST:
         calls['foghorn']=110
-    if presence and o.city_audio and c.destination not in ('joshua','deathvalley','kutch'):
+    if presence and o.city_audio and c.destination not in ('joshua','deathvalley','kutch','cardones'):
         if i in _TOWN:
             levels['city']=.36*activity
             levels['traffic']=(.52 if i in (0,6,7,8,9,15,19) else .22)*activity

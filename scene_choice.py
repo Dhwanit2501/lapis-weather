@@ -13,15 +13,24 @@ CALIFORNIA={
     'dawn': (0,18,5), 'cloud': (1,13,16,9),
 }
 TRAVEL={
-    'fog': ('bigben','fjords','varanasi','kashmir','redwoods','berkeley','london','alps','shasta','halfmoon','sequoia','taj','hills'),
-    'rain': ('amsterdam','hongkong','kerala','sealink','bengaluru','sanjose','oakland','london','tokyo','paris','oldcity','gateway','mendocino','sequoia','city'),
-    'storm': ('singapore','goa','somnath','malibu','sandiego','nyc','london','sydney','mumbai','gateway','halfmoon','mendocino','river'),
-    'snow': ('centralpark','rockies','kashmir','mammoth','fuji','alps','iceland','shasta','sequoia','hills'),
-    'sunset': ('santorini','maldives','amritsar','goa','carmel','malibu','venice','sydney','mumbai','kutch','udaipur','joshua','mendocino','river'),
-    'night': ('bigben','singapore','hongkong','amritsar','jaipur','sealink','griffith','oakland','iceland','tokyo','nyc','dubai','taj','udaipur','joshua','shasta','city'),
-    'day': ('maldives','centralpark','santorini','gir','kerala','sandiego','lakeshasta','sydney','fuji','venice','unity','gateway','deathvalley','halfmoon','hills'),
-    'dawn': ('kyoto','fjords','rockies','varanasi','kashmir','redwoods','mammoth','alps','fuji','paris','taj','kutch','shasta','joshua','hills'),
-    'cloud': ('amsterdam','kyoto','bengaluru','jaipur','somnath','berkeley','ahmedabad','london','nyc','oldcity','unity','sequoia','river'),
+    'fog': ('bigben','fjords','varanasi','kashmir','redwoods','berkeley','london','alps','shasta','halfmoon','sequoia','taj','hills',
+            'ibera','puertomadero','bariloche'),
+    'rain': ('amsterdam','hongkong','kerala','sealink','bengaluru','sanjose','oakland','london','tokyo','paris','oldcity','gateway','mendocino','sequoia','city',
+             'iguazu','colon','obelisco'),
+    'storm': ('singapore','goa','somnath','malibu','sandiego','nyc','london','sydney','mumbai','gateway','halfmoon','mendocino','river',
+              'ushuaia','valdes','obelisco'),
+    'snow': ('centralpark','rockies','kashmir','mammoth','fuji','alps','iceland','shasta','sequoia','hills',
+             'laslenas','bariloche','aconcagua','lanin'),
+    'sunset': ('santorini','maldives','amritsar','goa','carmel','malibu','venice','sydney','mumbai','kutch','udaipur','joshua','mendocino','river',
+               'ibera','cardones','mendoza','puertomadero'),
+    'night': ('bigben','singapore','hongkong','amritsar','jaipur','sealink','griffith','oakland','iceland','tokyo','nyc','dubai','taj','udaipur','joshua','shasta','city',
+              'obelisco','colon','puertomadero','ushuaia'),
+    'day': ('maldives','centralpark','santorini','gir','kerala','sandiego','lakeshasta','sydney','fuji','venice','unity','gateway','deathvalley','halfmoon','hills',
+            'iguazu','valdes','purmamarca','peritomoreno','lanin'),
+    'dawn': ('kyoto','fjords','rockies','varanasi','kashmir','redwoods','mammoth','alps','fuji','paris','taj','kutch','shasta','joshua','hills',
+             'aconcagua','lanin','mendoza','ibera','purmamarca'),
+    'cloud': ('amsterdam','kyoto','bengaluru','jaipur','somnath','berkeley','ahmedabad','london','nyc','oldcity','unity','sequoia','river',
+              'peritomoreno','ushuaia','colon','cardones'),
 }
 
 

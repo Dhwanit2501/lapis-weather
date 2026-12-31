@@ -8,7 +8,7 @@ from auto_location import City, MODE
 from wallpaper import SIZE, font, label
 from california import TRAVEL_COLLECTIONS
 import global_art, india_art, west_art, travel_art
-import world_more, india_more, west_more
+import world_more, india_more, west_more, argentina_art
 
 
 class View(NamedTuple):
@@ -24,8 +24,9 @@ ORIGINAL = (('nyc','Brooklyn Bridge'), ('london','Tower Bridge'), ('mumbai','Mar
 WORLD=ORIGINAL+global_art.SCENES+world_more.SCENES
 INDIA=india_art.SCENES+india_more.SCENES
 WEST=west_art.SCENES+west_more.SCENES
-BOOKS={'World':WORLD,'India':INDIA,'California+':WEST}
-ARTISTS={key:artist for artist in (global_art,india_art,west_art,world_more,india_more,west_more)
+ARGENTINA=argentina_art.SCENES
+BOOKS={'World':WORLD,'India':INDIA,'California+':WEST,'Argentina':ARGENTINA}
+ARTISTS={key:artist for artist in (global_art,india_art,west_art,world_more,india_more,west_more,argentina_art)
          for key,_ in artist.SCENES}
 NEAR = (('US',40.71,-74.01,0), ('GB',51.51,-.12,1), ('IN',18.98,72.83,2),
         ('IN',23.03,72.58,3), ('JP',35.36,138.73,4), ('JP',35.68,139.69,5),
@@ -46,7 +47,11 @@ SKY_CENTERS={'unity':(151,35),'taj':(140,29),'gateway':(186,26),
              'jaipur':(139,32),'varanasi':(258,32),'goa':(147,32),'kashmir':(159,29),
              'somnath':(147,37),'amritsar':(147,30),'sealink':(155,33),'bigben':(153,34),
              'kyoto':(151,33),'rockies':(154,29),'amsterdam':(145,31),'lakeshasta':(147,28),
-             'berkeley':(139,32),'sanjose':(151,25),'carmel':(141,30),'sandiego':(151,27)}
+             'berkeley':(139,32),'sanjose':(151,25),'carmel':(141,30),'sandiego':(151,27),
+             'obelisco':(156,33),'colon':(150,27),'puertomadero':(236,32),'iguazu':(207,33),
+             'mendoza':(151,27),'lanin':(153,31),'aconcagua':(151,27),'laslenas':(148,27),
+             'cardones':(207,35),'peritomoreno':(208,33),'ushuaia':(158,32),'valdes':(207,37),
+             'purmamarca':(231,24),'bariloche':(150,27),'ibera':(182,37)}
 
 
 def draw(im,key,t,night,kind,options,tilt=0):
@@ -74,7 +79,7 @@ def collection(mode, station):
         scenes = [(k+':'+seed, name+' · '+v) for k,v in
                   (('city','Skyline'),('river','River'),('hills','Hills'))]
         from destinations import SITES
-        for landmark in world_more.SCENES+india_more.SCENES+west_more.SCENES:
+        for landmark in world_more.SCENES+india_more.SCENES+west_more.SCENES+ARGENTINA:
             country,lat,lon,_=SITES[landmark[0]]
             if station.country==country and abs(lat-station.lat)<.25 and abs(lon-station.lon)<.3:
                 scenes.insert(0,landmark)

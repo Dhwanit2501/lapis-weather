@@ -12,6 +12,7 @@ from random import Random
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from bridge_art import field
+import argentina_art
 import ocean_swell
 from travel_art import _buildings, _grove
 from west_art import _granite, _rough
@@ -37,13 +38,18 @@ _HORIZON = dict(gate=154, pacifica=142, reyes=142, bay=158, tahoe=127,
                 fjords=151, hongkong=155, rockies=149, amsterdam=152, maldives=124,
                 amritsar=147, varanasi=159, kerala=143, goa=131, kashmir=139,
                 sealink=154, somnath=148, lakeshasta=125, sandiego=133, malibu=118,
-                carmel=126, oakland=143, berkeley=110, mammoth=146)
+                carmel=126, oakland=143, berkeley=110, mammoth=146,
+                **argentina_art.WATER)
 _FOREST = {'sequoia', 'redwoods', 'muir'}
 _ALPINE = {'tahoe', 'yosemite', 'shasta', 'alps', 'iceland', 'fuji',
            'rockies', 'mammoth', 'fjords', 'kashmir', 'lakeshasta'}
 _COAST = {'pacifica', 'reyes', 'monterey', 'bixby', 'mendocino', 'halfmoon',
           'malibu', 'carmel', 'somnath'}
 _DESERT = {'deathvalley', 'joshua', 'kutch'}
+# Argentine plates are painted elsewhere; these only choose the lower bank.
+_LAKES = _ALPINE | {'lanin', 'aconcagua', 'peritomoreno', 'bariloche'}
+_SHORES = _COAST | {'ushuaia', 'valdes'}
+_ARID = _DESERT | {'cardones', 'purmamarca', 'laslenas'}
 _STREET = {'cable', 'chinatown', 'tokyo', 'oldcity', 'kyoto'}
 _GARDEN = {'alamo', 'lombard', 'sutro', 'peaks', 'hills', 'napa', 'gir',
            'griffith', 'berkeley', 'centralpark'}
@@ -57,7 +63,7 @@ _BRIDGES = {'bay', 'nyc', 'london', 'sealink', 'river', 'ahmedabad', 'bigben', '
 
 _WET_SKY = {'storm','rain','cloud','snow','partly','fog'}
 _INLET = _HORIZON.keys() - {'berkeley','centralpark','goa','maldives','malibu'}
-_PAVED = _STREET | {'jaipur','bengaluru','sanjose','city'}
+_PAVED = _STREET | {'jaipur','bengaluru','sanjose','city','obelisco','colon'}
 
 
 def _scene(index, view):
@@ -227,6 +233,8 @@ def _chalet(d, x, base, w, night):
 
 
 def _artist(key):
+    if key in argentina_art.KEYS:
+        return argentina_art
     if key=='gate' or key in _COAST:
         import pano_coast as artist
     elif key in _ALPINE or key in _DESERT or key in _GARDEN or key in _FOREST:
@@ -238,6 +246,9 @@ def _artist(key):
 
 @lru_cache(maxsize=12)
 def _plates(key, seed, right, night):
+    if key in argentina_art.KEYS:
+        # One wide engraving supplies both the resting view and its overscan.
+        return argentina_art.wing(key,right,night)
     r = Random(seed+str(right))
     back = Image.new('L',(WING+JOIN,240),CLEAR)
     front = back.copy()
@@ -551,16 +562,16 @@ def _foreshore(key, seed, night):
                 for u in range(8,300,62):
                     d.line((a+side*u,y,a+side*(u+7),y+18),190 if not night else 47)
     elif key in _INLET:
-        if key in _ALPINE:
+        if key in _LAKES:
             # Lake views have a continuous dark embankment at the foot of
             # the trees, not an ocean surf break or a row of pier pilings.
             d.rectangle((0,0,WIDTH,106),0)
             for x in range(-9,WIDTH,23):
                 _granite(d,r,x,r.randint(50,87),r.randrange(34,81),r.randrange(15,42),night)
-        elif key in _COAST:
+        elif key in _SHORES:
             for x in range(-10,WIDTH,38):
                 _stone(d,x,round(84+15*sin(x*.029)),r.randrange(36,92),r.randrange(29,57),night)
-        elif key in ('wharf','boardwalk','london','nyc','oakland','sandiego','mumbai','bay'):
+        elif key in ('wharf','boardwalk','london','nyc','oakland','sandiego','mumbai','bay','puertomadero'):
             # Receding piles on just one side, not a shared fence across
             # every lake, canal, river, reflecting pool and open sea.
             east=key in ('nyc','bay','mumbai','oakland')
@@ -576,7 +587,7 @@ def _foreshore(key, seed, night):
                 d.ellipse((x-7,y-3,x+7,y+3),180,0)
             for (x,y),(a,b) in zip(posts,posts[1:]):
                 d.line([(x,y+7),((x+a)//2,b+17),(a,b+7)],0,2)
-        elif key in ('kerala','palace','udaipur','centralpark'):
+        elif key in ('kerala','palace','udaipur','centralpark','ibera'):
             for i in range(77):
                 a=r.randrange(WIDTH)
                 b=r.randrange(35,106)+round(20*sin(a*.019))
@@ -594,7 +605,7 @@ def _foreshore(key, seed, night):
             for x in (374,446):
                 d.line((x-33,0,x+148,106),0,6)
                 d.line((x-33,0,x+148,106),255,2)
-    elif key in _DESERT or key in ('maldives','malibu','goa','alps'):
+    elif key in _ARID or key in ('maldives','malibu','goa','alps'):
         d.rectangle((0,0,WIDTH,106),97 if night else 218)
         for x in range(-15,WIDTH,27):
             _granite(d,r,x,r.randrange(39,109),r.randrange(23,52),r.randrange(9,25),night)
@@ -618,9 +629,9 @@ def _down(im, key, seed, dx, dy, t, night, kind):
         if key == 'gate':
             for i,(x,y) in enumerate(((90,55),(178,48),(234,59),(370,59),(456,43),(608,49))):
                 _surf(d,x,y,63,t*2+i,night,rough)
-        elif key in _ALPINE:
+        elif key in _LAKES:
             _breeze(d,0,WIDTH,80,t,night)
-        elif key in _COAST:
+        elif key in _SHORES:
             for x in range(41,WIDTH,116):
                 _surf(d,x,67,54,t*2+x,night,rough)
     else:
