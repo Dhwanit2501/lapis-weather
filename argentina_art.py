@@ -1,4 +1,4 @@
-"""Fifteen ink postcards of Argentina, engraved once across the whole panorama.
+"""Ten ink postcards of Argentina, engraved once across the whole panorama.
 
 World coordinates match the other artists: the resting frame is [0,400) and
 the plate continues to -144 and 544. The wallpaper crops its middle; panorama
@@ -21,11 +21,8 @@ from world_more import _ripples
 SCENES = (('obelisco', 'Obelisco'), ('colon', 'Teatro Colón'),
           ('puertomadero', 'Puerto Madero'), ('iguazu', 'Cataratas del Iguazú'),
           ('mendoza', 'Viñedos de Mendoza'), ('lanin', 'Volcán Lanín'),
-          ('aconcagua', 'Aconcagua'), ('laslenas', 'Las Leñas'),
           ('cardones', 'Los Cardones, Salta'), ('peritomoreno', 'Glaciar Perito Moreno'),
-          ('ushuaia', 'Faro de Ushuaia'), ('valdes', 'Península Valdés'),
-          ('ischigualasto', 'Valle de la Luna'), ('bariloche', 'Bariloche'),
-          ('ibera', 'Esteros del Iberá'))
+          ('ushuaia', 'Faro de Ushuaia'), ('valdes', 'Península Valdés'))
 
 WING, JOIN = 144, 22       # the overscan and overlap used by panorama
 WEST, EAST = -WING, 400+WING
@@ -435,51 +432,6 @@ def _huechulafquen(d, r, night):
         _pehuen(d, r, x, y, h, night)
 
 
-def _south_wall(d, r, night):
-    _massif(d, r, [(WEST, 112), (-88, 82), (-20, 110), (48, 90), (104, 116), (326, 116), (376, 86), (430, 110), (492, 80), (EAST, 108)], 146, night, .3)
-    # Broad south wall with its two summits, then three bold glacier bands.
-    _massif(d, r, [(58, 146), (112, 98), (143, 72), (163, 44), (184, 33), (203, 31), (230, 17), (258, 43), (282, 72), (322, 100), (374, 146)], 150, night, .62)
-    for path in ([(130, 91), (156, 82), (180, 90), (212, 79)], [(106, 116), (142, 106), (178, 117), (220, 106)]):
-        d.line(path, 0, 3)
-    d.rectangle((WEST, 147, EAST, 150), 0)
-    # A clear gravel shore keeps the pack animals out of the lagoon.
-    d.rectangle((WEST, 150, EAST, 172), 110 if night else 244)
-    d.line((WEST, 171, EAST, 171), 0, 2)
-
-
-def _horcones(d, r, night):
-    for edge in ([(WEST, 186), (-40, 194), (34, 210), (96, 240)], [(318, 240), (370, 211), (456, 193), (EAST, 186)]):
-        _fill(d, edge, 0)
-        d.line(edge, 150 if night else 90, 2)
-
-
-def _valle(d, r, night):
-    snow = 206 if night else 255
-    _massif(d, r, [(WEST, 80), (-92, 46), (-34, 88), (24, 54), (84, 90), (152, 46), (176, 62), (218, 24), (284, 82),
-                   (340, 44), (402, 84), (462, 42), (EAST, 78)], 142, night, .5)
-    slope = [(WEST, 126), (-20, 130), (90, 124), (190, 112), (300, 98), (420, 84), (EAST, 78)]
-    _fill(d, slope, snow)
-    d.line(slope, 0)
-    for x, y, n in ((30, 158, 80), (95, 174, 92), (240, 143, 70), (322, 128, 72), (-90, 150, 70), (440, 120, 70)):
-        d.line((x, y, x+n, y-n*.13), 130 if night else 190)
-
-
-def _village(d, r, night):
-    # One roomy mountain refuge and two sturdy towers carry the whole scene.
-    for x, y, w in ((58, 170, 38), (-78, 172, 40), (470, 146, 40)):
-        d.rectangle((x-w, y-28, x+w, y), 74 if night else 190, 0)
-        d.polygon([(x-w-9, y-26), (x, y-59), (x+w+9, y-26)], 0)
-        d.polygon([(x-w-9, y-29), (x, y-65), (x+w+9, y-29), (x+w+2, y-29), (x, y-55), (x-w-2, y-29)], 255, 0)
-        for a in (-24, 0, 24):
-            d.rectangle((x+a-6, y-20, x+a+6, y-9), 255 if night else 0, 0)
-    for x, foot in ((181, 146), (330, 120), (-10, 150), (500, 100)):
-        top = argentina_life.haul(x)
-        d.line((x, top-6, x, foot), 0, 5)
-        d.line((x-12, top-1, x+12, top-7), 0, 4)
-        d.line((x-1, top-3, x-1, foot), 230)
-    d.line([(x, argentina_life.haul(x)) for x in range(WEST, EAST+1, 8)], 0 if not night else 190, 2)
-
-
 def _calchaqui(d, r, night):
     # Two quiet mountain layers and an empty road to one vanishing point.
     _fill(d, [(WEST, 80), (-70, 62), (12, 82), (92, 65), (178, 84), (270, 68), (350, 85), (440, 64), (EAST, 80)], 62 if night else 196)
@@ -625,134 +577,13 @@ def _pinguinera(d, r, night):
         argentina_life.penguin(d, x, y, h, 0, night, left)
 
 
-def _barrancas(d, r, night):
-    # Long horizontal cliffs belong to Ischigualasto even without red rock.
-    for edge, tone in (([(WEST, 105), (-116, 92), (-20, 90), (4, 101), (88, 98), (116, 112), (314, 112), (344, 94), (472, 90), (496, 102), (EAST, 99)], (58, 176)),):
-        _fill(d, edge, tone[0] if night else tone[1], 143)
-        d.line(edge, 170 if night else 0, 2)
-        for y in (119, 130):
-            d.line((WEST, y, EAST, y), 104 if night else 0)
-    d.rectangle((WEST, 141, EAST, 240), 86 if night else 244)
-    d.line((WEST, 141, EAST, 141), 0, 2)
-    for x, y, n in ((-110, 166, 60), (12, 160, 74), (292, 158, 70), (438, 170, 66), (70, 204, 90), (270, 210, 86)):
-        d.line(_curve((x, y), (x+n//2, y-6), (x+n, y+2)), 28 if night else 170)
-
-
-def _hongo(d, r, night):
-    lit, shade = (206, 34) if night else (255, 92)
-    d.ellipse((186, 174, 312, 189), 0 if night else 130)
-    # El Hongo: a slender sandstone neck under one wide, tilted slab.
-    stem = [(183, 183), (193, 165), (202, 144), (199, 122), (194, 105), (238, 105), (233, 125), (231, 145), (239, 166), (249, 183)]
-    d.polygon(stem, lit, 0)
-    d.polygon([(220, 105), (238, 105), (233, 125), (231, 145), (239, 166), (249, 183), (227, 183), (221, 162), (216, 144), (221, 124)], shade, 0)
-    cap = [(147, 101), (151, 84), (166, 72), (190, 66), (229, 62), (260, 68), (280, 80), (287, 94), (279, 106), (247, 113), (188, 113), (160, 110)]
-    d.polygon(cap, lit, 0)
-    d.polygon([(287, 94), (279, 106), (247, 113), (188, 113), (160, 110), (147, 101), (190, 104), (240, 100), (262, 86), (260, 68), (280, 80)], shade)
-    d.line(cap+cap[:1], 235 if night else 0, 2)
-    for path in ([(166, 88), (205, 86), (238, 82)], [(204, 155), (217, 157)], [(203, 133), (216, 134)]):
-        d.line(path, 70 if night else 130)
-    # The valley's naturally round stones: the 'bowling pitch'.
-    for x, y, q in ((66, 172, 13), (320, 174, 14), (356, 183, 10), (-88, 180, 15), (-34, 172, 10), (456, 181, 16), (508, 172, 11)):
-        d.ellipse((x-q, y-3, x+q*2, y+4), 0 if night else 150)
-        d.ellipse((x-q, y-q*2+2, x+q, y+2), shade, 0)
-        d.ellipse((x-q+1, y-q*2+3, x+q*.55, y+1), lit)
-
-
-def _nahuel_huapi(d, r, night):
-    _massif(d, r, [(WEST, 92), (-90, 48), (-24, 88), (48, 52), (104, 86), (152, 44), (180, 60), (216, 22), (286, 82), (344, 46), (404, 86), (470, 48), (EAST, 84)], 138, night, .5)
-    hill = [(WEST, 126), (-40, 118), (70, 128), (128, 116), (310, 116), (372, 128), (450, 118), (EAST, 124)]
-    _fill(d, hill, 0, 145)
-    # Llao Llao: three clear roofs, large windows, and a pale lawn below.
-    d.polygon([(96, 144), (122, 129), (308, 129), (340, 144)], 116 if night else 255, 0)
-    wall = 170 if night else 255
-    for x, w in ((117, 66), (246, 68)):
-        d.rectangle((x, 107, x+w, 131), wall, 0)
-        d.polygon([(x-6, 108), (x+7, 92), (x+w-7, 92), (x+w+6, 108)], 0, 190 if night else 0)
-        for a in range(x+10, x+w-3, 15):
-            d.rectangle((a-3, 114, a+4, 123), 0 if not night else 255, 0)
-    d.rectangle((179, 91, 249, 133), wall, 0)
-    d.polygon([(170, 93), (190, 65), (238, 65), (258, 93)], 0, 190 if night else 0)
-    d.polygon([(198, 93), (214, 74), (230, 93)], wall, 0)
-    for a in range(190, 245, 16):
-        for b in (99, 115):
-            d.rectangle((a-4, b, a+4, b+9), 0 if not night else 255, 0)
-    d.line((WEST, 144, EAST, 144), 0, 2)
-
-
-def _arrayanes(d, r, night):
-    _fill(d, [(WEST, 184), (-30, 198), (40, 210), (96, 240)], 0)
-    _fill(d, [(326, 240), (374, 208), (450, 194), (EAST, 184)], 0)
-    for x, y, h in ((-108, 198, 112), (-42, 202, 86), (30, 214, 124), (378, 211, 118), (446, 202, 88), (514, 196, 114)):
-        # Tiered silhouettes, with no per-needle highlights.
-        d.line((x, y-h, x, y), 0, 5)
-        for j in range(5):
-            b, w = y-h+j*h*.18, h*(.09+j*.036)
-            d.polygon([(x, b-5), (x-w, b+h*.24), (x+w, b+h*.24)], 0)
-            d.line((x-w*.8, b+h*.215, x-w*.15, b+h*.05), 210)
-
-
-def _wetland(d, r, night):
-    _fill(d, [(WEST, 116), (20, 117), (128, 121), (232, 121), (340, 116), (EAST, 115)], 0, 125)
-    for x, h in ((-112, 55), (-44, 44), (36, 32), (152, 62), (284, 58), (350, 33), (440, 62), (508, 48)):
-        _caranday(d, x, 121, h, night)
-
-
-def _caranday(d, x, y, h, night):
-    a, b = x+h//11, y-h
-    d.line((x, y, a, b), 0, 1+h//22)
-    size = h*.24
-    for i in range(17):
-        u = -pi*1.18+i*pi*1.36/16
-        p, q = a+size*cos(u), b+size*sin(u)
-        d.line((a, b, p, q), 0, 2)
-        if night or i % 3 == 0:
-            d.line((a, b, p, q), 190 if night else 214)
-    d.ellipse((a-size*.33, b-size*.3, a+size*.33, b+size*.42), 0)
-
-
-def _camalotes(d, r, night):
-    bank = [(214, 194), (238, 183), (280, 177), (350, 175), (440, 172), (EAST, 170)]
-    d.polygon(bank+[(EAST, 206), (420, 206), (270, 203)], 0)
-    d.line(bank, 170 if night else 0, 2)
-    # One large capybara carries the scene; its family waits off to the east.
-    _capybara(d, 287, 180, 1.9, night)
-    _capybara(d, 454, 173, 1.45, night)
-    for x, h, lean in ((-128, 78, 6), (-104, 55, -4), (-70, 71, 8), (-39, 58, 5), (-8, 82, 7), (12, 58, -5), (29, 77, 6), (48, 47, 5), (388, 56, -7), (510, 72, -5), (532, 54, 4)):
-        stem = _curve((x, 242), (x, 242-h*.6), (x+lean, 242-h))
-        d.line(stem, 0, 3)
-        d.line((x+lean, 230-h, x+lean, 245-h), 0, 6)
-        if night:
-            d.line((x+lean-1, 232-h, x+lean-1, 243-h), 150)
-
-
-def _capybara(d, x, y, s, night, ink=0):
-    """Barrel body, short legs and the unmistakable square muzzle."""
-    if night and not ink:
-        # A moonlit rim lifts the whole silhouette off the dark lagoon.
-        for a, b in ((-2, 0), (0, -2), (2, -1)):
-            _capybara(d, x+a, y+b, s, night, 225)
-    rim = ink or 226
-    for a in (-15, -10, 6, 11):
-        d.line((x+a*s, y-7*s, x+a*s, y), ink, max(2, round(3.4*s)))
-    d.rounded_rectangle((x-20*s, y-20*s, x+15*s, y-4*s), 7*s, ink)
-    d.polygon([(x+6*s, y-19*s), (x+13*s, y-25*s), (x+20*s, y-25*s), (x+29*s, y-22*s), (x+30*s, y-14*s),
-               (x+22*s, y-12*s), (x+13*s, y-7*s)], ink)
-    d.ellipse((x+11*s, y-28*s, x+15*s, y-23*s), ink)
-    d.arc((x-19*s, y-19*s, x-3*s, y-7*s), 185, 275, rim)
-    d.line((x-10*s, y-19*s, x+5*s, y-19*s), rim)
-    d.ellipse((x+20*s-1, y-22*s, x+20*s+1, y-22*s+2), 255)
-    d.line((x+25*s, y-15*s, x+29*s, y-16*s), rim)
-
-
 # far plate, near plate, first water row (or None), focus of the sun's path
 _ART = {'obelisco': (_obelisk, _plaza, None, None), 'colon': (_opera, _lavalle, None, None),
         'puertomadero': (_docks, _woman_bridge, 152, 205), 'iguazu': (_cataract, _jungle, None, None),
         'mendoza': (_cordon, _malbec, None, None), 'lanin': (_lanin, _huechulafquen, 139, 214),
-        'aconcagua': (_south_wall, _horcones, 173, 217), 'laslenas': (_valle, _village, None, None),
+
         'cardones': (_calchaqui, _quebrada, None, None), 'peritomoreno': (_icefield, _mirador, 152, 198),
-        'ushuaia': (_beagle, _eclaireurs, 135, 160), 'valdes': (_nuevo_gulf, _pinguinera, 109, 171),
-        'ischigualasto': (_barrancas, _hongo, None, None), 'bariloche': (_nahuel_huapi, _arrayanes, 145, 210),
-        'ibera': (_wetland, _camalotes, 125, 184)}
+        'ushuaia': (_beagle, _eclaireurs, 135, 160), 'valdes': (_nuevo_gulf, _pinguinera, 109, 171)}
 KEYS = tuple(_ART)
 WATER = {key: art[2] for key, art in _ART.items() if art[2] is not None}
 

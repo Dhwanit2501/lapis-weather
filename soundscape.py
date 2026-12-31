@@ -37,8 +37,8 @@ _DEST = {'nyc':6,'london':6,'mumbai':19,'ahmedabad':13,'fuji':10,'tokyo':15,
          'lakeshasta':10,'sandiego':16,'griffith':9,'malibu':3,'redwoods':5,
          'carmel':17,'sanjose':7,'oakland':6,'berkeley':9,'mammoth':10,
          'obelisco':7,'colon':1,'puertomadero':13,'iguazu':11,'mendoza':18,
-         'lanin':10,'aconcagua':10,'laslenas':10,'cardones':9,'peritomoreno':10,
-         'ushuaia':4,'valdes':3,'ischigualasto':18,'bariloche':10,'ibera':13}
+         'lanin':10,'cardones':9,'peritomoreno':10,
+         'ushuaia':4,'valdes':3}
 _COAST = (0,3,4,6,12,14,16,17,19)
 _TOWN = (0,1,2,6,7,8,9,13,15,16,19)
 # Bridge decks and city streets keep the approved urban rain bed. Coasts,

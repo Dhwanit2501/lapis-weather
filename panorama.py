@@ -47,9 +47,9 @@ _COAST = {'pacifica', 'reyes', 'monterey', 'bixby', 'mendocino', 'halfmoon',
           'malibu', 'carmel', 'somnath'}
 _DESERT = {'deathvalley', 'joshua', 'kutch'}
 # Argentine plates are painted elsewhere; these only choose the lower bank.
-_LAKES = _ALPINE | {'lanin', 'aconcagua', 'peritomoreno', 'bariloche'}
+_LAKES = _ALPINE | {'lanin', 'peritomoreno'}
 _SHORES = _COAST | {'ushuaia', 'valdes'}
-_ARID = _DESERT | {'cardones', 'ischigualasto', 'laslenas'}
+_ARID = _DESERT | {'cardones'}
 _STREET = {'cable', 'chinatown', 'tokyo', 'oldcity', 'kyoto'}
 _GARDEN = {'alamo', 'lombard', 'sutro', 'peaks', 'hills', 'napa', 'gir',
            'griffith', 'berkeley', 'centralpark'}
@@ -587,7 +587,7 @@ def _foreshore(key, seed, night):
                 d.ellipse((x-7,y-3,x+7,y+3),180,0)
             for (x,y),(a,b) in zip(posts,posts[1:]):
                 d.line([(x,y+7),((x+a)//2,b+17),(a,b+7)],0,2)
-        elif key in ('kerala','palace','udaipur','centralpark','ibera'):
+        elif key in ('kerala','palace','udaipur','centralpark'):
             for i in range(77):
                 a=r.randrange(WIDTH)
                 b=r.randrange(35,106)+round(20*sin(a*.019))

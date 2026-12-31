@@ -13,13 +13,12 @@ FALLS = ((-144, -112, 84, 158), (-84, -40, 98, 164), (-12, 20, 86, 160), (44, 58
          (142, 274, 76, 170), (298, 332, 94, 162), (352, 364, 106, 165), (388, 436, 88, 160), (466, 486, 101, 164),
          (514, 544, 87, 160))
 # Vehicles that cross in front of the near plate and travel out of frame.
-CROSSING = ('obelisco', 'colon', 'laslenas', 'cardones', 'ischigualasto')
+CROSSING = ('obelisco', 'colon', 'cardones')
 # Raptors soar in front of the ridges instead of behind them.
-CONDORS = ('aconcagua', 'lanin', 'laslenas', 'cardones', 'ischigualasto')
+CONDORS = ('lanin', 'cardones')
 _WET = ('rain', 'storm')
 _MIST = {'obelisco': 141, 'colon': 150, 'puertomadero': 139, 'iguazu': 125, 'mendoza': 120, 'lanin': 126,
-         'aconcagua': 141, 'laslenas': 132, 'cardones': 118, 'peritomoreno': 141, 'ushuaia': 124, 'valdes': 101,
-         'ischigualasto': 134, 'bariloche': 134, 'ibera': 113}
+         'cardones': 118, 'peritomoreno': 141, 'ushuaia': 124, 'valdes': 101}
 
 SITES = frozenset(_MIST)
 
@@ -28,11 +27,6 @@ def shoreline(x):
     """Waterline of the Valdés beach, shared by its sand and its foam."""
     p = max(0., ((19600+856*(x-190))**.5-140)/428)
     return 243-156*p+63*p*p
-
-
-def haul(x):
-    """Haul rope of the Las Leñas lift, rising to the east."""
-    return round(134-.285*x+.00012*(x-200)**2)
 
 
 def penguin(d, x, y, h, lean, night, left=False):
@@ -66,7 +60,7 @@ def birds(d, key, t):
                 d.line((x+s*17, y-1-s*bank, x+s*24, y-3-s*bank+j), 0)
         d.line((x-8, y-3, x+8, y-3), 255)
         return
-    height = {'peritomoreno': 56, 'ushuaia': 40, 'valdes': 70, 'ibera': 62, 'iguazu': 48, 'colon': 30, 'mendoza': 30, 'bariloche': 30}.get(key, 50)
+    height = {'peritomoreno': 56, 'ushuaia': 40, 'valdes': 70, 'iguazu': 48, 'colon': 30, 'mendoza': 30}.get(key, 50)
     for i in range(3):
         x = round((t*8+236+24*i) % 520)-60
         y = round(height-abs(i-1)*9+4*sin(t*.56+i))
@@ -166,29 +160,12 @@ def _whale(d, t, night):
         d.arc((x-w, base-4-j, x+w, base+5+j*2), 5, 175, 255 if j % 2 == 0 else 0, 2)
 
 
-def _yacare(d, t, night):
-    # Only the armoured back and eyes break the surface.
-    x, y = 176+round(12*sin(t*.11)), 177
-    d.line([(x-44, y+1), (x-31, y-2), (x-3, y-3), (x+5, y-5), (x+27, y-1)], 0, 4)
-    for a in range(x-35, x+2, 5):
-        d.polygon([(a-2, y-2), (a, y-6), (a+3, y-2)], 0)
-    d.ellipse((x+3, y-9, x+8, y-4), 0)
-    d.point((x+6, y-7), 255)
-    d.line((x-32, y-1, x+20, y-1), 160 if night else 220)
-    for j in range(3):
-        d.line((x-46-j*8, y+3+j*2, x-14+j*11, y+3+j*2), 255 if j % 2 == 0 else 0)
-
-
 def behind(d, key, t, night, kind, options):
     gust = kind in _WET
     if key == 'iguazu':
         _falling(d, t, night, kind == 'storm')
     elif key == 'lanin':
         _plume(d, t, 219, 23, 1+gust)
-    elif key == 'aconcagua':
-        _plume(d, t, 229, 21, 2+gust)
-    elif key == 'laslenas':
-        _plume(d, t, 220, 24, 1+gust)
     elif key == 'peritomoreno':
         _calving(d, t, night)
     elif key == 'ushuaia':
@@ -210,9 +187,6 @@ def behind(d, key, t, night, kind, options):
             for j in range(4):
                 a = x+round(3*sin(t*1.8+j*1.1+i))
                 d.line((a-5, 159+j*9, a+6, 159+j*9), 255, 1+night)
-    elif key == 'ibera':
-        if getattr(options, 'wildlife', True) and kind not in _WET:
-            _yacare(d, t, night)
 
 
 def _bus(d, x, y, s, number, night):
@@ -247,38 +221,6 @@ def _taxi(d, x, y, s, night):
         d.ellipse((a-4, y-7, a+4, y+2), 0, 255)
     if night:
         d.line((x+s*25, y-7, x+s*47, y-5), 220, 2)
-
-
-def _skier(d, x, y, s, lean):
-    """Knees bent, two poles and one pair of long skis."""
-    way = 1 if lean > 0 else -1
-    d.line((x-13*s, y+3*s, x+14*s, y-1*s), 0, 2)
-    d.line([(x+way*s, y), (x+4*way*s, y-6*s), (x-2*way*s, y-11*s)], 0, 4)
-    d.line((x-2*way*s, y-10*s, x+3*way*s, y-18*s), 0, 6)
-    d.ellipse((x+3*way*s-3*s, y-25*s, x+3*way*s+3*s, y-19*s), 0)
-    d.line([(x+2*way*s, y-16*s), (x+9*way*s, y-11*s), (x+6*way*s, y+1)], 0, 2)
-    d.line([(x+way*s, y-15*s), (x-8*way*s, y-9*s), (x-12*way*s, y-1)], 0, 2)
-
-
-def _mule(d, x, y, s, step, pack):
-    def at(*points):
-        return [(x+a*s, y+b*s) for a, b in points]
-    for i, a in enumerate((-9, -6, 6, 9)):
-        d.line(at((a, -9), (a+2*sin(step+i*1.7), 0)), 0, 3)
-    d.rounded_rectangle((x-12*s, y-18*s, x+11*s, y-8*s), 4*s, 0)
-    d.polygon(at((5, -16), (12, -27), (17, -25), (12, -10)), 0)
-    d.polygon(at((11, -28), (15, -28), (23, -22), (21, -18), (13, -21)), 0)
-    for a in (11, 14):
-        d.line(at((a, -26), (a-1, -33)), 0, 2)
-    d.line(at((-11, -16), (-15, -7)), 0, 2)
-    if pack:
-        d.rounded_rectangle((x-9*s, y-25*s, x+4*s, y-13*s), 3, 255, 0, 2)
-        d.line(at((-2.5, -24), (-2.5, -14)), 0, 2)
-    else:
-        d.polygon(at((-5, -16), (-4, -29), (3, -29), (4, -16)), 255, 0)
-        d.line(at((0, -16), (3, -8)), 255, 2)
-        d.ellipse((x-3*s, y-36*s, x+3*s, y-29*s), 0)
-        d.line(at((-7, -34), (7, -34)), 0, 2)
 
 
 def traffic(d, key, t, night):
@@ -316,32 +258,6 @@ def traffic(d, key, t, night):
         tip = x+31, y-28+round(5*sin(t*1.7))
         d.line((x, y-14, *tip), 0)
         d.line([tip, (x+42+round(6*sin(t*.8)), y+1)], 230)
-    elif key == 'aconcagua':
-        # An arriero leads one loaded mule across the valley floor.
-        lead = 226+round(48*sin(t*.055))
-        _mule(d, lead, 168, 1.2, t*3, False)
-        _mule(d, lead-46, 168, 1.2, t*3+1, True)
-    elif key == 'laslenas':
-        for i in range(6):
-            x = (i*127+t*9) % 762-180
-            y = haul(x)
-            d.line((x, y, x, y+15), 0, 2)
-            d.line([(x-9, y+13), (x-9, y+24), (x+9, y+24)], 0, 3)
-            for a in (x-4, x+4):
-                d.line((a, y+14, a, y+22), 0, 5)
-                d.ellipse((a-3, y+7, a+3, y+13), 0)
-        for i in range(2):
-            p = (t*.05+.45+i*.5) % 1
-            y = 134+p*66
-            u = p*13+i*2
-            x, lean = 262-26*p+24*sin(u), cos(u)
-            # The track behind each skier is the only line on the piste.
-            path = []
-            for j in range(9):
-                q = max(0, p-j*.022)
-                path.append((262-26*q+24*sin(q*13+i*2), 134+q*66+2))
-            d.line(path, 110 if night else 130, 2)
-            _skier(d, x, y, .8+.55*p, lean)
     elif key == 'cardones':
         # Pick-up approaches on the straight, dragging a widening dust tail.
         p = ((t*.045+.42) % 1)
@@ -388,27 +304,6 @@ def traffic(d, key, t, night):
             d.line((x+a, y-7, x+a, y-12), 0, 4)
             d.ellipse((x+a-2, y-17, x+a+2, y-13), 0, 255)
         d.line((x-25, y+2, x+12, y+2), 255, 2)
-    elif key == 'ischigualasto':
-        # Two walkers in brimmed hats give the stone its scale.
-        for i, a in enumerate((0, 22)):
-            x, y = 116+a+round(16*sin(t*.07)), 180-i*2
-            step = 2+round(3*sin(t*2.4+i*1.4))
-            d.line((x, y-12, x-step, y), 0, 3)
-            d.line((x, y-12, x+step, y), 0, 3)
-            d.rounded_rectangle((x-4, y-25, x+4, y-10), 2, 0)
-            d.rounded_rectangle((x-8, y-24, x-3, y-14), 2, 0)
-            d.ellipse((x-3, y-32, x+3, y-25), 0)
-            d.line((x-6, y-30, x+6, y-30), 0, 2)
-    elif key == 'bariloche':
-        _yacht(d, 214+round(46*sin(t*.12)), 184, 40, t, night)
-    elif key == 'ibera':
-        x, y = 126+round(14*sin(t*.1)), 163+round(sin(t*1.3))
-        d.polygon([(x-34, y-8), (x-22, y-4), (x+23, y-4), (x+35, y-9), (x+23, y+2), (x-22, y+2)], 0, 255)
-        d.line((x-12, y-4, x-11, y-21), 0, 7)
-        d.ellipse((x-15, y-29, x-7, y-21), 0)
-        d.line((x-19, y-26, x-3, y-26), 0, 2)
-        a = round(5*sin(t*1.1))
-        d.line((x-2+a, y-36, x-14-a, y+6), 0, 2)
 
 
 def _flag(d, x, y, w, t, gust):
@@ -470,7 +365,7 @@ def front(d, key, t, night, kind, options):
     elif key == 'mendoza':
         # A few leaves let go of the nearest trellis.
         _petals(d, t, gust, 18, (0, 120), 128, 82)
-    elif key in ('cardones', 'ischigualasto', 'aconcagua'):
+    elif key == 'cardones':
         for i in range(14):
             x = (i*127+t*(13+i % 6*4)*(1+gust)) % 700-150
             y = 188+i*23 % 34+2*sin(t+i)
@@ -492,17 +387,6 @@ def front(d, key, t, night, kind, options):
         for i, (x, y, h) in enumerate(((322, 184, 37), (356, 179, 34))):
             a = x+round(4*sin(t*.31+i)) if wildlife else x
             penguin(d, a, y, h, round(2*sin(t*2+i)) if wildlife else 0, night, i == 0)
-    elif key == 'ibera':
-        for i, x in enumerate((-118, -56, 2, 38, 376, 500)):
-            a = x+round((3+5*gust)*sin(t*1.2+x*.05))
-            d.line([(x, 240), (x, 211), (a, 184-i % 3*6)], 0, 3)
-            d.line((a, 172-i % 3*6, a, 186-i % 3*6), 0, 6)
-        if night and kind in ('moon', 'partly', 'unknown'):
-            for i in range(12):
-                if sin(t*1.9+i*2.7) > .15:
-                    x = (i*97) % 670-135+round(9*sin(t*.31+i))
-                    y = 138+i*17 % 70
-                    d.line((x, y, x+1, y), 255, 2)
     _atmosphere(d, key, t, kind, night)
 
 
@@ -516,9 +400,9 @@ def season(im, key, when, t, night, kind, weather, options, tilt, bank, dust, sp
     speed = min(80, max(abs(wind), getattr(weather, 'speed', None) or 0))
     wet = kind in _WET
     seasons = getattr(options, 'seasons', True)
-    if key in ('mendoza', 'cardones', 'ischigualasto', 'aconcagua') and not wet and kind != 'snow':
+    if key in ('mendoza', 'cardones') and not wet and kind != 'snow':
         if speed >= 22:
-            dust(im, t, {'mendoza': 137, 'cardones': 141, 'ischigualasto': 171, 'aconcagua': 176}[key], night, speed, wind)
+            dust(im, t, {'mendoza': 137, 'cardones': 141}[key], night, speed, wind)
     elif key in ('obelisco', 'colon') and seasons and when.month in (10, 11) and not wet:
         # Buenos Aires turns violet: blossom gathers on crowns and pavement.
         crowns = ((36, 133), (112, 146), (318, 146), (378, 135)) if key == 'obelisco' else ((20, 124), (412, 123))
@@ -527,9 +411,9 @@ def season(im, key, when, t, night, kind, weather, options, tilt, bank, dust, sp
                 a = x+near+round((i*7 % 37-18)+1.5*sin(t+i+n))
                 b = y+i*5 % 23-8
                 d.ellipse((a-2, b-2, a+2, b+1), 176 if night else 220, 0)
-    elif key in ('ibera', 'puertomadero', 'lanin', 'bariloche') and getattr(options, 'deep_fog', True):
+    elif key in ('puertomadero', 'lanin') and getattr(options, 'deep_fog', True):
         if kind == 'fog' or dawn(when, weather) and not wet and speed < 18:
-            bank(im, t, {'ibera': 128, 'puertomadero': 153}.get(key, 141), 24, 132 if night else 230,
+            bank(im, t, {'puertomadero': 153}.get(key, 141), 24, 132 if night else 230,
                  184 if kind == 'fog' else 132, wind or 5)
     elif key in ('ushuaia', 'valdes') and getattr(options, 'water_motion', True) and (speed >= 22 or kind == 'storm'):
         for x, y in (((112, 187), (146, 188), (289, 188), (325, 188)) if key == 'ushuaia' else ((255, 204), (296, 187), (400, 166))):
