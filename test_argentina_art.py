@@ -133,7 +133,7 @@ class ArgentinaTests(unittest.TestCase):
 
     def test_local_weather_accents(self):
         now = datetime(2026, 11, 8, 15)
-        cases = {'mendoza': dict(wind=30), 'cardones': dict(wind=-30), 'purmamarca': dict(wind=30),
+        cases = {'mendoza': dict(wind=30), 'cardones': dict(wind=-30), 'ischigualasto': dict(wind=30),
                  'aconcagua': dict(wind=30), 'ushuaia': dict(wind=30), 'valdes': dict(wind=30),
                  'obelisco': {}, 'colon': {}}
         for key, values in cases.items():

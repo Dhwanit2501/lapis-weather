@@ -26,9 +26,9 @@ TRAVEL={
     'night': ('bigben','singapore','hongkong','amritsar','jaipur','sealink','griffith','oakland','iceland','tokyo','nyc','dubai','taj','udaipur','joshua','shasta','city',
               'obelisco','colon','puertomadero','ushuaia'),
     'day': ('maldives','centralpark','santorini','gir','kerala','sandiego','lakeshasta','sydney','fuji','venice','unity','gateway','deathvalley','halfmoon','hills',
-            'iguazu','valdes','purmamarca','peritomoreno','lanin'),
+            'iguazu','valdes','ischigualasto','peritomoreno','lanin'),
     'dawn': ('kyoto','fjords','rockies','varanasi','kashmir','redwoods','mammoth','alps','fuji','paris','taj','kutch','shasta','joshua','hills',
-             'aconcagua','lanin','mendoza','ibera','purmamarca'),
+             'aconcagua','lanin','mendoza','ibera','ischigualasto'),
     'cloud': ('amsterdam','kyoto','bengaluru','jaipur','somnath','berkeley','ahmedabad','london','nyc','oldcity','unity','sequoia','river',
               'peritomoreno','ushuaia','colon','cardones'),
 }

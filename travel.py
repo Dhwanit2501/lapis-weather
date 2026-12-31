@@ -51,7 +51,7 @@ SKY_CENTERS={'unity':(151,35),'taj':(140,29),'gateway':(186,26),
              'obelisco':(156,33),'colon':(150,27),'puertomadero':(236,32),'iguazu':(207,33),
              'mendoza':(151,27),'lanin':(153,31),'aconcagua':(151,27),'laslenas':(148,27),
              'cardones':(207,35),'peritomoreno':(208,33),'ushuaia':(158,32),'valdes':(207,37),
-             'purmamarca':(231,24),'bariloche':(150,27),'ibera':(182,37)}
+             'ischigualasto':(174,29),'bariloche':(150,27),'ibera':(182,37)}
 
 
 def draw(im,key,t,night,kind,options,tilt=0):

@@ -27,7 +27,7 @@ REGIONS = (
         'iguazu':(-25.695,-54.437),'mendoza':(-33.04,-68.88),'lanin':(-39.637,-71.503),
         'aconcagua':(-32.653,-70.011),'laslenas':(-35.15,-70.08),'cardones':(-25.17,-65.98),
         'peritomoreno':(-50.496,-73.138),'ushuaia':(-54.871,-68.083),'valdes':(-42.51,-63.94),
-        'purmamarca':(-23.746,-65.499),'bariloche':(-41.056,-71.529),'ibera':(-28.54,-57.18)}),
+        'ischigualasto':(-30.163,-67.842),'bariloche':(-41.056,-71.529),'ibera':(-28.54,-57.18)}),
     ('MV','Indian/Maldives',{'maldives':(4.18,73.51)}),
     ('IN','Asia/Kolkata',{
         'mumbai':(18.94,72.82),'ahmedabad':(23.03,72.58),'gateway':(18.922,72.835),

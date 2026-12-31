@@ -49,7 +49,7 @@ _DESERT = {'deathvalley', 'joshua', 'kutch'}
 # Argentine plates are painted elsewhere; these only choose the lower bank.
 _LAKES = _ALPINE | {'lanin', 'aconcagua', 'peritomoreno', 'bariloche'}
 _SHORES = _COAST | {'ushuaia', 'valdes'}
-_ARID = _DESERT | {'cardones', 'purmamarca', 'laslenas'}
+_ARID = _DESERT | {'cardones', 'ischigualasto', 'laslenas'}
 _STREET = {'cable', 'chinatown', 'tokyo', 'oldcity', 'kyoto'}
 _GARDEN = {'alamo', 'lombard', 'sutro', 'peaks', 'hills', 'napa', 'gir',
            'griffith', 'berkeley', 'centralpark'}
