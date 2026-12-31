@@ -21,7 +21,7 @@ from world_more import _ripples
 SCENES = (('obelisco', 'Obelisco'), ('colon', 'Teatro Colón'),
           ('puertomadero', 'Puerto Madero'), ('iguazu', 'Cataratas del Iguazú'),
           ('mendoza', 'Viñedos de Mendoza'), ('lanin', 'Volcán Lanín'),
-          ('cardones', 'Los Cardones, Salta'), ('peritomoreno', 'Glaciar Perito Moreno'),
+          ('cardones', 'Los Cardones'), ('peritomoreno', 'Glaciar Perito Moreno'),
           ('ushuaia', 'Faro de Ushuaia'), ('valdes', 'Península Valdés'))
 
 WING, JOIN = 144, 22       # the overscan and overlap used by panorama
